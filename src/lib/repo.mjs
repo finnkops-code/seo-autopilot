@@ -23,6 +23,13 @@ export async function listDir(repo, path, ref = 'main') {
 
 // files: { 'pad/naar/bestand': 'inhoud' }. Alleen gewijzigde bestanden komen in de commit.
 export async function commit(repo, branch, files, message) {
+  // Kan botsen met een gelijktijdige commit (bijv. de golfbanen-workflow): dan opnieuw vanaf de nieuwste stand
+  for (let i = 0; ; i++) {
+    try { return await commitOnce(repo, branch, files, message); }
+    catch (e) { if (i >= 3 || !/→ (409|422)/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 5000 * (i + 1))); }
+  }
+}
+async function commitOnce(repo, branch, files, message) {
   const changed = {};
   for (const [p, c] of Object.entries(files)) if ((await readFile(repo, p, branch)) !== c) changed[p] = c;
   if (!Object.keys(changed).length) return null;
