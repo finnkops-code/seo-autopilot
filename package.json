@@ -1,0 +1,15 @@
+{
+  "name": "seo-autopilot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs day and night on GitHub Actions: technical SEO monitoring, Search Console and GA4 opportunity finding and safe automatic optimisations for World Golf News.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "pulse": "node src/run.mjs pulse",
+    "audit": "node src/run.mjs audit",
+    "opportunities": "node src/run.mjs opportunities",
+    "ga4": "node src/run.mjs ga4",
+    "test": "node test/html.test.mjs"
+  }
+}

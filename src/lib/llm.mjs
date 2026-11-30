@@ -1,0 +1,48 @@
+// Tekstgeneratie: Google Gemini (gratis tier, secret GEMINI_API_KEY) met GitHub Models als reserve.
+// Altijd JSON terug; mislukt alles, dan null (de bot slaat de taak dan over en meldt het in het rapport).
+import { api, sleep } from './http.mjs';
+
+export const llmLog = [];
+const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+
+function parse(text) {
+  if (!text) return null;
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  try { return JSON.parse((m ? m[1] : text).trim()); } catch { return null; }
+}
+
+async function gemini(prompt, temperature) {
+  const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 120000,
+    body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature, responseMimeType: 'application/json' } },
+  });
+  return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+}
+
+async function githubModels(prompt, temperature) {
+  const j = await api('https://models.github.ai/inference/chat/completions', {
+    method: 'POST', timeout: 120000,
+    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    body: { model: 'openai/gpt-4.1-mini', temperature, messages: [{ role: 'system', content: 'Reply with valid JSON only.' }, { role: 'user', content: prompt }] },
+  });
+  return j.choices?.[0]?.message?.content || '';
+}
+
+export function hasLLM() { return !!(process.env.GEMINI_API_KEY || process.env.GITHUB_TOKEN); }
+
+export async function json(prompt, { temperature = 0.4 } = {}) {
+  const providers = [process.env.GEMINI_API_KEY && ['gemini', gemini], process.env.GITHUB_TOKEN && ['github', githubModels]].filter(Boolean);
+  for (const [name, fn] of providers) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const out = parse(await fn(prompt, temperature));
+        if (out) { llmLog.push({ provider: name, ok: true }); return out; }
+        llmLog.push({ provider: name, ok: false, error: 'geen geldige JSON' });
+      } catch (e) {
+        llmLog.push({ provider: name, ok: false, error: e.message.slice(0, 160) });
+        if (/429/.test(e.message)) await sleep(20000); else break;
+      }
+    }
+  }
+  return null;
+}

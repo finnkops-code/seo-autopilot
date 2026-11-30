@@ -1,0 +1,38 @@
+{
+  "wgn": {
+    "name": "World Golf News",
+    "url": "https://worldgolfnews.org",
+    "gscProperty": "sc-domain:worldgolfnews.org",
+    "ga4Property": "565780192",
+    "repo": "finnkops-code/wgn-site",
+    "branch": "main",
+    "sitemap": "https://worldgolfnews.org/sitemap_index.xml",
+    "files": {
+      "overrides": "src/data/seo/overrides.json",
+      "links": "src/data/seo/links.json",
+      "autoDir": "src/content/auto/",
+      "rulesDir": "src/content/rules/",
+      "state": "seo/state.json",
+      "report": "seo/REPORT.md"
+    },
+    "brand": "World Golf News",
+    "language": "en",
+    "topic": "professional golf news, golf rules, golf courses and golf equipment",
+    "autoContent": {
+      "enabled": true,
+      "template": "rule",
+      "hub": "/golf-rules/",
+      "maxPublishedPerDay": 1,
+      "maxDraftsPerDay": 2,
+      "intent": "rules of golf, penalties, relief procedures, scoring formats, handicaps, golf terminology and etiquette"
+    },
+    "limits": {
+      "titleTestsPerDay": 8,
+      "titleTestDays": 28,
+      "linksPerDay": 25,
+      "linksPerSource": 6,
+      "crawlMax": 3000,
+      "crawlConcurrency": 6
+    }
+  }
+}

@@ -1,0 +1,56 @@
+name: SEO autopilot
+# Openbare repo = onbeperkte gratis Actions-minuten. Geheimen staan alleen in de repository secrets:
+#   GOOGLE_SA_JSON  service-account-JSON (Search Console + GA4, alleen-lezen)
+#   GEMINI_API_KEY  gratis sleutel uit Google AI Studio (tekst voor titels en nieuwe pagina's)
+#   SITE_TOKEN      fine-grained GitHub-token met Contents + Issues (read/write) op alleen finnkops-code/wgn-site
+# Rapport, toestand en wijzigingen gaan naar de privé site-repo (map seo/), niet naar deze repo.
+on:
+  schedule:
+    - cron: "7 * * * *"      # pulse: elk uur
+    - cron: "23 2 * * *"     # audit: dagelijks 02:23 UTC
+    - cron: "47 6 * * *"     # opportunities: dagelijks 06:47 UTC (na de audit, Search Console-data van eergisteren)
+    - cron: "15 7 * * 1"     # ga4: maandag 07:15 UTC
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job"
+        type: choice
+        options: [pulse, audit, opportunities, ga4]
+        default: pulse
+      dry_run:
+        description: "Proefdraai (niets wegschrijven)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  models: read
+concurrency:
+  group: seo-autopilot-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Job bepalen
+        id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "23 2 * * *") echo "job=audit" >> "$GITHUB_OUTPUT" ;;
+            "47 6 * * *") echo "job=opportunities" >> "$GITHUB_OUTPUT" ;;
+            "15 7 * * 1") echo "job=ga4" >> "$GITHUB_OUTPUT" ;;
+            "") echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Draaien
+        run: node src/run.mjs ${{ steps.pick.outputs.job }} wgn
+        env:
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
