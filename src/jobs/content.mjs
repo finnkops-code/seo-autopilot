@@ -49,7 +49,7 @@ Existing pages (plus a directory of individual golf course pages under /golf-cou
 A) Search Console queries:\n${gsc.join('\n') || '(none)'}
 B) Autocomplete:\n${suggest.slice(0, 200).join('\n') || '(none)'}
 C) Competitor topics:\n${comp.slice(0, 250).join('\n') || '(none)'}
-Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}]}`, { temperature: 0.3 });
+Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}]}`, { temperature: 0.3, fullTries: 4 });
 
   console.log(`Contentplan: ${plan ? (plan.pages || []).length : 'geen antwoord'} voorstellen${plan?.pages?.length ? ': ' + plan.pages.map(p => `${p.type}/${p.slug} (${p.factRisk})`).join(', ') : ''}`);
   for (const pg of (plan?.pages || [])) {
@@ -64,7 +64,7 @@ Check every factual claim in this page (Rules of Golf 2023 edition and 2026 Mode
 course facts, history, terminology). Also check it is evergreen, helpful, not thin, not promotional and contains no invented statistics.
 Return JSON: {"accurate": true|false, "confidence": 0-1, "problems": ["..."]}
 Mark accurate=false if ANY claim is wrong, outdated, invented or uncertain.
-Page JSON:\n${JSON.stringify(page)}`, { temperature: 0 });
+Page JSON:\n${JSON.stringify(page)}`, { temperature: 0, fullTries: 3 });
     const publishedToday = Object.values(state.autoPages).filter(a => a.date === today() && !a.draft).length;
     const live = check?.accurate === true && (check.confidence || 0) >= 0.85 && !(check.problems || []).length
       && pg.factRisk === 'low' && publishedToday < ac.maxPublishedPerDay;

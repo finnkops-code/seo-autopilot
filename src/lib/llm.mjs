@@ -17,11 +17,11 @@ function parse(text) {
   try { return JSON.parse(t); } catch { return null; }
 }
 
-async function gemini(prompt, temperature) {
+async function gemini(prompt, temperature, fullTries = 1) {
   // Overbelast (503/500/429)? Even wachten, opnieuw, en daarna het lichtere model proberen
   let last;
   // Gratis tier: het volle model is vaak bezet, dus één poging en dan het lichtere model (drie pogingen)
-  for (const [model, tries] of [[MODEL, 1], [process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', 3]]) {
+  for (const [model, tries] of [[MODEL, fullTries], [process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', 3]]) {
     for (let i = 0; i < tries; i++) {
       try { return await geminiOnce(model, prompt, temperature); }
       catch (e) { last = e; if (!/→ (5\d\d|429)/.test(e.message)) throw e; console.log(`Gemini ${model} bezet (${e.message.match(/→ (\d+)/)?.[1]}), poging ${i + 1}`); await sleep(15000 * (i + 1)); }
@@ -37,7 +37,7 @@ async function geminiOnce(model, prompt, temperature) {
   return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
 }
 
-async function githubModels(prompt, temperature) {
+async function githubModels(prompt, temperature, _ = 1) {
   const j = await api('https://models.github.ai/inference/chat/completions', {
     method: 'POST', timeout: 120000,
     headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
@@ -48,12 +48,12 @@ async function githubModels(prompt, temperature) {
 
 export function hasLLM() { return !!(process.env.GEMINI_API_KEY || process.env.GITHUB_TOKEN); }
 
-export async function json(prompt, { temperature = 0.4 } = {}) {
+export async function json(prompt, { temperature = 0.4, fullTries = 1 } = {}) {
   const providers = [process.env.GEMINI_API_KEY && ['gemini', gemini], process.env.GITHUB_TOKEN && ['github', githubModels]].filter(Boolean);
   for (const [name, fn] of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const raw = await fn(prompt, temperature);
+        const raw = await fn(prompt, temperature, fullTries);
         const out = parse(raw);
         if (out) { llmLog.push({ provider: name, ok: true }); return out; }
         llmLog.push({ provider: name, ok: false, error: 'geen geldige JSON' });
