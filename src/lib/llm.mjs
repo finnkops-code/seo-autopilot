@@ -12,7 +12,18 @@ function parse(text) {
 }
 
 async function gemini(prompt, temperature) {
-  const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+  // Overbelast (503/500/429)? Even wachten, opnieuw, en daarna het lichtere model proberen
+  let last;
+  for (const model of [MODEL, process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest']) {
+    for (let i = 0; i < 3; i++) {
+      try { return await geminiOnce(model, prompt, temperature); }
+      catch (e) { last = e; if (!/→ (5\d\d|429)/.test(e.message)) throw e; console.log(`Gemini ${model} bezet (${e.message.match(/→ (\d+)/)?.[1]}), poging ${i + 1}`); await sleep(15000 * (i + 1)); }
+    }
+  }
+  throw last;
+}
+async function geminiOnce(model, prompt, temperature) {
+  const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 300000,
     body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature, responseMimeType: 'application/json' } },
   });
