@@ -31,7 +31,7 @@ export async function contentGaps({ site, state, rows, titles, links, files, out
   const auto = await listDir(site.repo, site.files.autoDir, site.branch);
   console.log(`Contentonderzoek: ${gsc.length} GSC-queries, ${suggest.length} autocomplete-suggesties, ${comp.length} concurrentonderwerpen, ${existing.length} bestaande pagina's`);
 
-  const plan = await json(`You are the SEO content strategist of ${site.name} (${site.url}), a site about ${site.topic}.
+  const planPrompt = `You are the SEO content strategist of ${site.name} (${site.url}), a site about ${site.topic}.
 Find the best NEW evergreen pages to create today. Use three evidence sources:
 A) Google Search Console queries where the site already appears but ranks poorly (no good page yet),
 B) Google Autocomplete suggestions (real searches),
@@ -49,7 +49,10 @@ Existing pages (plus a directory of individual golf course pages under /golf-cou
 A) Search Console queries:\n${gsc.join('\n') || '(none)'}
 B) Autocomplete:\n${suggest.slice(0, 200).join('\n') || '(none)'}
 C) Competitor topics:\n${comp.slice(0, 250).join('\n') || '(none)'}
-Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}]}`, { temperature: 0.3, fullTries: 4 });
+Always propose pages when the evidence shows real search demand for a topic the site does not cover yet; only return an empty list if every candidate overlaps.
+Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}],"note":"one sentence on why you chose these (or why none)"}`;
+  let plan = await json(planPrompt, { temperature: 0.3, fullTries: 4 });
+  if (plan && !(plan.pages || []).length) { console.log(`Contentplan leeg: ${plan.note || '(geen toelichting)'}; tweede poging`); plan = await json(planPrompt, { temperature: 0.7, fullTries: 4 }); }
 
   console.log(`Contentplan: ${plan ? (plan.pages || []).length : 'geen antwoord'} voorstellen${plan?.pages?.length ? ': ' + plan.pages.map(p => `${p.type}/${p.slug} (${p.factRisk})`).join(', ') : ''}`);
   for (const pg of (plan?.pages || [])) {
