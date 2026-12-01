@@ -20,11 +20,9 @@
     "topic": "professional golf news, golf rules, golf courses and golf equipment",
     "autoContent": {
       "enabled": true,
-      "template": "rule",
       "hub": "/golf-rules/",
-      "maxPublishedPerDay": 1,
-      "maxDraftsPerDay": 2,
-      "intent": "rules of golf, penalties, relief procedures, scoring formats, handicaps, golf terminology and etiquette"
+      "maxPerDay": 3,
+      "maxPublishedPerDay": 2
     },
     "limits": {
       "titleTestsPerDay": 8,
@@ -33,6 +31,54 @@
       "linksPerSource": 6,
       "crawlMax": 3000,
       "crawlConcurrency": 6
+    },
+    "research": {
+      "seeds": [
+        "golf rules",
+        "golf swing",
+        "golf tips",
+        "golf handicap",
+        "golf course",
+        "golf clubs",
+        "golf ball",
+        "putting",
+        "chipping",
+        "driver",
+        "golf terms",
+        "golf etiquette",
+        "golf scoring",
+        "golf for beginners",
+        "golf tournaments",
+        "pga tour",
+        "golf majors"
+      ],
+      "competitors": [
+        {
+          "domain": "www.golfmonthly.com",
+          "include": "/(tips|buying-advice|features|rules)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "golf.com",
+          "include": "/(instruction|gear|travel|news/rules)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "www.todays-golfer.com",
+          "include": "/(tips-and-tuition|equipment|courses)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "www.nationalclubgolfer.com",
+          "include": "/(tour|rules|club|tips|equipment)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "www.usga.org",
+          "include": "rules",
+          "skipMaps": "news"
+        }
+      ]
     }
   }
 }

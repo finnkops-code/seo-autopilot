@@ -2,12 +2,13 @@
 // 1. Lopende title-tests evalueren (na 28 dagen): houden of terugdraaien.
 // 2. Pagina's met te lage CTR voor hun positie: nieuwe title/description als test.
 // 3. "Striking distance" (positie 5-20): extra interne links vanaf sterke pagina's in dezelfde sectie.
-// 4. Contentgaten binnen het veilige sjabloon (golfregels): nieuwe pagina, alleen live na een tweede controle.
+// 4. Nieuwe pagina's van elk type (regels en gidsen) op basis van Search Console, Autocomplete en concurrenten.
 // 5. Indexering: sitemap-pagina's zonder vertoningen laten inspecteren.
 import { gsc, inspect, hasGoogle } from '../lib/google.mjs';
 import { json, hasLLM } from '../lib/llm.mjs';
 import { loadJsonFile } from '../lib/state.mjs';
-import { listDir, hasRepo } from '../lib/repo.mjs';
+import { hasRepo } from '../lib/repo.mjs';
+import { contentGaps } from './content.mjs';
 import { valid } from './audit.mjs';
 import { pool } from '../lib/http.mjs';
 
@@ -91,42 +92,10 @@ Return JSON: {"title": "...", "description": "..."}`);
     if (sources.length) out.push(`Interne links naar ${tPath} (positie ${t.position.toFixed(1)}) vanaf ${sources.map(s => s[0]).join(', ')}`);
   }
 
-  // 4. Contentgaten binnen het veilige sjabloon
-  const ac = site.autoContent;
-  state.autoPages ||= {};
-  const madeToday = Object.values(state.autoPages).filter(a => a.date === today());
-  if (ac?.enabled && hasLLM() && hasRepo() && madeToday.length < ac.maxDraftsPerDay) {
-    const existing = await listDir(site.repo, site.files.autoDir, site.branch);
-    const hubPaths = Object.keys(titles).filter(p => p.startsWith(ac.hub) || p.includes('handicap'));
-    const known = hubPaths.map(p => `${p} — ${titles[p].t}`).join('\n');
-    const gapQueries = rows.filter(r => r.impressions >= 3 && r.position > 12).map(r => r.query)
-      .filter((q, i, a) => a.indexOf(q) === i).slice(0, 150);
-    if (gapQueries.length) {
-      const plan = await json(`You plan new pages for the "${ac.hub}" section of ${site.name}. Allowed topics: ${ac.intent}.
-Below are Google search queries the site already appears for, but too low (position > 12), and the existing pages.
-Propose at most 2 NEW pages that would clearly answer a group of these queries and that do NOT overlap with an existing page.
-Only propose topics that are about the official Rules of Golf, golf formats, handicaps, terminology or etiquette, with stable, verifiable facts.
-Never propose news, people, prices, products or anything time-sensitive. If nothing fits, return an empty list.
-Existing pages:\n${known}
-Queries:\n${gapQueries.join('\n')}
-Return JSON: {"pages": [{"slug": "kebab-case", "h1": "...", "queries": ["..."], "why": "..."}]}`, { temperature: 0.2 });
-      for (const pg of (plan?.pages || []).slice(0, ac.maxDraftsPerDay - madeToday.length)) {
-        if (!/^[a-z0-9-]{3,60}$/.test(pg.slug || '') || existing.includes(`${pg.slug}.json`) || titles[`${ac.hub}${pg.slug}/`] || state.autoPages[pg.slug]) continue;
-        const page = await writePage(site, pg);
-        if (!page) { out.push(`Contentvoorstel "${pg.h1}" mislukt (geen geldige tekst)`); continue; }
-        const check = await json(`You are a strict Rules of Golf fact-checker (R&A/USGA Rules of Golf 2023 edition, Model Local Rules as of 2026, World Handicap System).
-Check every factual claim in this page. Return JSON: {"accurate": true|false, "confidence": 0-1, "problems": ["..."]}
-Mark accurate=false if ANY rule, penalty, number or procedure is wrong, outdated or uncertain.
-Page JSON:\n${JSON.stringify(page)}`, { temperature: 0 });
-        const publishedToday = Object.values(state.autoPages).filter(a => a.date === today() && !a.draft).length;
-        const live = check?.accurate === true && (check.confidence || 0) >= 0.85 && !(check.problems || []).length && publishedToday < ac.maxPublishedPerDay;
-        page.draft = !live; page.auto = { created: today(), queries: pg.queries, check };
-        files[`${site.files.autoDir}${pg.slug}.json`] = JSON.stringify(page, null, 1) + '\n';
-        state.autoPages[pg.slug] = { date: today(), draft: !live, h1: page.h1, problems: check?.problems || ['geen controle-antwoord'] };
-        madeToday.push(state.autoPages[pg.slug]);
-        out.push(live ? `Nieuwe pagina live: ${ac.hub}${pg.slug}/ — ${page.h1}` : `Nieuwe pagina als concept (niet live): ${pg.slug} — ${page.h1}. Reden: ${(check?.problems || ['controle onzeker']).join('; ').slice(0, 200)}`);
-      }
-    }
+  // 4. Nieuwe pagina's (alle typen) op basis van Search Console, Autocomplete en concurrenten
+  if (hasLLM() && hasRepo()) {
+    try { await contentGaps({ site, state, rows, titles, links, files, out }); }
+    catch (e) { out.push(`Contentonderzoek mislukt: ${e.message.slice(0, 160)}`); }
   }
 
   // 5. Indexering: pagina's uit de laatste audit zonder vertoningen (max. 60 inspecties per dag)
@@ -154,21 +123,4 @@ Page JSON:\n${JSON.stringify(page)}`, { temperature: 0 });
   return { reportTitle: 'Kansen uit Search Console (dagelijks)', report: md, files, forceCommit: true, summary: `${out.length} acties` };
 }
 
-async function writePage(site, pg) {
-  const p = await json(`Write a new page for the "${site.autoContent.hub}" section of ${site.name}, in English, for golfers searching: ${pg.queries.join('; ')}.
-Topic: ${pg.h1}. Explain it in your own words based on the official Rules of Golf (2023 edition) and current Model Local Rules; never quote the rule book.
-Be accurate and conservative: if a detail varies by committee or local rule, say so. No news, no people, no products, no prices.
-Return ONLY JSON in exactly this shape:
-{"slug":"${pg.slug}","level":"Basics|Intermediate|Advanced","rule":"e.g. Rule 14.3 or Definitions","title":"SEO title max 60 chars",
-"description":"meta description 120-155 chars","h1":"...","quick":"direct 40-60 word answer to the main query",
-"pen":null or {"stroke":"...","match":"..."},
-"sections":[{"h":"heading","p":["paragraph"]} or {"h":"...","ul":["..."]} or {"h":"...","steps":[["step title","explanation"]]} or {"h":"...","table":{"head":["..."],"rows":[["..."]]}}],
-"faq":[["question","answer"]],"related":["slugs of existing related rule pages, e.g. how-to-drop, penalty-strokes, beginners"]}
-Use 3 to 5 sections and 3 to 5 FAQs.`, { temperature: 0.3 });
-  if (!p || p.slug !== pg.slug || !p.h1 || !p.quick || !Array.isArray(p.sections) || p.sections.length < 2 || !Array.isArray(p.faq)) return null;
-  if (!['Basics', 'Intermediate', 'Advanced'].includes(p.level)) p.level = 'Intermediate';
-  if (p.title?.length > 65) p.title = p.title.slice(0, 62).replace(/\s+\S*$/, '');
-  p.related = (p.related || []).filter(s => /^[a-z0-9-]+$/.test(s)).slice(0, 5);
-  return p;
-}
 const pct = x => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
