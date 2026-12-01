@@ -33,7 +33,7 @@ if (res.report) {
 }
 if (res.state !== false) files[site.files.state] = JSON.stringify({ ...state, updated: new Date().toISOString() }, null, 1) + '\n';
 
-console.log(res.report || '(geen rapport)');
+console.log((res.report || '(geen rapport)') + llm);
 if (DRY || !hasRepo()) {
   const where = writeLocal(files) ? `naar ${process.env.LOCAL_STATE_DIR}` : 'nergens (proefdraai)';
   console.log(`Bestanden ${where}:`, Object.keys(files).join(', '));
