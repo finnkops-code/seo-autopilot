@@ -24,7 +24,9 @@ export async function contentGaps({ site, state, rows, titles, links, files, out
   const suggest = await suggestions([...new Set(seeds)].sort(() => Math.random() - 0.5).slice(0, 14), { max: 70 });
   const gsc = [...new Set(rows.filter(r => r.impressions >= 3 && r.position > 12).map(r => r.query))].slice(0, 120);
   const comp = Object.entries(state.research.competitors || {}).flatMap(([d, ts]) => ts.slice(0, 120).map(t => `${t} [${d}]`));
-  const existing = Object.entries(titles).map(([p, v]) => `${p} — ${v.t}`);
+  // Individuele golfbanen en tour-subpagina's weglaten (honderden regels): die vallen buiten het contentplan
+  const existing = Object.entries(titles).filter(([p]) => !/^\/golf-courses\/[^/]+\/[^/]+\/[^/]+\//.test(p) && !/^\/tours\/[^/]+\/(leaderboard|schedule|money-list|news)\//.test(p))
+    .map(([p, v]) => `${p} — ${v.t}`);
   const already = Object.keys(state.autoPages);
   const auto = await listDir(site.repo, site.files.autoDir, site.branch);
   console.log(`Contentonderzoek: ${gsc.length} GSC-queries, ${suggest.length} autocomplete-suggesties, ${comp.length} concurrentonderwerpen, ${existing.length} bestaande pagina's`);
@@ -43,10 +45,10 @@ Rules:
 - For guides choose a category from: ${CATS.join(', ')}.
 - factRisk: "low" if the facts are stable and well known, "medium" if some details vary, "high" if it depends on current or hard-to-verify facts. Never propose high.
 - linkFrom: 1 to 3 existing page paths from the list that are closely related and should link to the new page.
-Existing pages:\n${existing.join('\n')}
+Existing pages (plus a directory of individual golf course pages under /golf-courses/<country>/<state>/<course>/ and tour leaderboard/schedule pages):\n${existing.join('\n')}
 A) Search Console queries:\n${gsc.join('\n') || '(none)'}
-B) Autocomplete:\n${suggest.slice(0, 250).join('\n') || '(none)'}
-C) Competitor topics:\n${comp.slice(0, 400).join('\n') || '(none)'}
+B) Autocomplete:\n${suggest.slice(0, 200).join('\n') || '(none)'}
+C) Competitor topics:\n${comp.slice(0, 250).join('\n') || '(none)'}
 Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}]}`, { temperature: 0.3 });
 
   for (const pg of (plan?.pages || [])) {

@@ -13,7 +13,7 @@ function parse(text) {
 
 async function gemini(prompt, temperature) {
   const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 120000,
+    method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 300000,
     body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature, responseMimeType: 'application/json' } },
   });
   return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
