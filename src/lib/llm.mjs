@@ -25,7 +25,7 @@ async function gemini(prompt, temperature) {
 async function geminiOnce(model, prompt, temperature) {
   const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 300000,
-    body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature, responseMimeType: 'application/json' } },
+    body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature, responseMimeType: 'application/json', maxOutputTokens: 16384 } },
   });
   return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
 }
@@ -46,10 +46,11 @@ export async function json(prompt, { temperature = 0.4 } = {}) {
   for (const [name, fn] of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const out = parse(await fn(prompt, temperature));
+        const raw = await fn(prompt, temperature);
+        const out = parse(raw);
         if (out) { llmLog.push({ provider: name, ok: true }); return out; }
         llmLog.push({ provider: name, ok: false, error: 'geen geldige JSON' });
-        console.log(`LLM ${name}: geen geldige JSON`);
+        console.log(`LLM ${name}: geen geldige JSON (${raw.length} tekens): ${raw.slice(0, 160).replace(/\s+/g, ' ')} … ${raw.slice(-120).replace(/\s+/g, ' ')}`);
       } catch (e) {
         llmLog.push({ provider: name, ok: false, error: e.message.slice(0, 300) });
         console.log(`LLM ${name} fout: ${e.message.slice(0, 300)}`);

@@ -51,13 +51,14 @@ B) Autocomplete:\n${suggest.slice(0, 200).join('\n') || '(none)'}
 C) Competitor topics:\n${comp.slice(0, 250).join('\n') || '(none)'}
 Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case","h1":"...","queries":["target searches"],"evidence":"A/B/C and why","factRisk":"low|medium","linkFrom":["/path/"]}]}`, { temperature: 0.3 });
 
+  console.log(`Contentplan: ${plan ? (plan.pages || []).length : 'geen antwoord'} voorstellen${plan?.pages?.length ? ': ' + plan.pages.map(p => `${p.type}/${p.slug} (${p.factRisk})`).join(', ') : ''}`);
   for (const pg of (plan?.pages || [])) {
     if (made().length >= ac.maxPerDay) break;
     if (!/^[a-z0-9-]{3,70}$/.test(pg.slug || '') || pg.factRisk === 'high' || !['rule', 'guide'].includes(pg.type)) continue;
     const path = pg.type === 'rule' ? `${ac.hub}${pg.slug}/` : `/golf-guides/${pg.slug}/`;
     if (titles[path] || auto.includes(`${pg.slug}.json`) || state.autoPages[pg.slug]) continue;
     const page = await write(site, pg);
-    if (!page) { out.push(`Contentvoorstel "${pg.h1}" mislukt (geen geldige tekst)`); continue; }
+    if (!page) { out.push(`Contentvoorstel "${pg.h1}" mislukt (geen geldige of te dunne tekst)`); continue; }
     const check = await json(`You are a strict golf fact-checker and editor. Today is ${today()}.
 Check every factual claim in this page (Rules of Golf 2023 edition and 2026 Model Local Rules, World Handicap System, golf technique,
 course facts, history, terminology). Also check it is evergreen, helpful, not thin, not promotional and contains no invented statistics.
