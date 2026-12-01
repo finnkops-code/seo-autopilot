@@ -38,8 +38,10 @@ export async function json(prompt, { temperature = 0.4 } = {}) {
         const out = parse(await fn(prompt, temperature));
         if (out) { llmLog.push({ provider: name, ok: true }); return out; }
         llmLog.push({ provider: name, ok: false, error: 'geen geldige JSON' });
+        console.log(`LLM ${name}: geen geldige JSON`);
       } catch (e) {
-        llmLog.push({ provider: name, ok: false, error: e.message.slice(0, 160) });
+        llmLog.push({ provider: name, ok: false, error: e.message.slice(0, 300) });
+        console.log(`LLM ${name} fout: ${e.message.slice(0, 300)}`);
         if (/429/.test(e.message)) await sleep(20000); else break;
       }
     }
