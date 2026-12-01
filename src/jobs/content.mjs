@@ -99,6 +99,14 @@ Return ONLY JSON in exactly this shape:
 Use 4 to 6 sections with real depth (at least 600 words in total) and 3 to 5 FAQs.`, { temperature: 0.4 });
   if (!p || p.slug !== pg.slug || !p.h1 || !p.quick || !Array.isArray(p.sections) || p.sections.length < 3 || !Array.isArray(p.faq)) return null;
   p.type = pg.type;
+  // Opeenvolgende secties met dezelfde kop samenvoegen (het model splitst soms één sectie per alinea)
+  p.sections = p.sections.reduce((acc, sec) => {
+    const prev = acc[acc.length - 1];
+    if (prev && prev.h === sec.h) { for (const k of ['p', 'ul', 'steps']) if (sec[k]) prev[k] = [...(prev[k] || []), ...sec[k]]; if (sec.table && !prev.table) prev.table = sec.table; }
+    else acc.push({ ...sec });
+    return acc;
+  }, []);
+  if (p.sections.length < 3) return null;
   if (isRule && !['Basics', 'Intermediate', 'Advanced'].includes(p.level)) p.level = 'Intermediate';
   if (!isRule) p.level = CATS.includes(pg.category) ? pg.category : 'Explained';
   if (p.title?.length > 65) p.title = p.title.slice(0, 62).replace(/\s+\S*$/, '');
