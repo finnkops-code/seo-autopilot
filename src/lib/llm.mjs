@@ -8,14 +8,21 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
 function parse(text) {
   if (!text) return null;
   const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  try { return JSON.parse((m ? m[1] : text).trim()); } catch { return null; }
+  let t = (m ? m[1] : text).trim();
+  try { return JSON.parse(t); } catch {}
+  // Kleine reparaties: tekst rond het object, komma's voor een sluithaakje, losse regeleinden in strings
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) t = t.slice(a, b + 1);
+  t = t.replace(/,\s*([}\]])/g, '$1').replace(/[\u0000-\u001f]+/g, ' ');
+  try { return JSON.parse(t); } catch { return null; }
 }
 
 async function gemini(prompt, temperature) {
   // Overbelast (503/500/429)? Even wachten, opnieuw, en daarna het lichtere model proberen
   let last;
-  for (const model of [MODEL, process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest']) {
-    for (let i = 0; i < 3; i++) {
+  // Gratis tier: het volle model is vaak bezet, dus één poging en dan het lichtere model (drie pogingen)
+  for (const [model, tries] of [[MODEL, 1], [process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest', 3]]) {
+    for (let i = 0; i < tries; i++) {
       try { return await geminiOnce(model, prompt, temperature); }
       catch (e) { last = e; if (!/→ (5\d\d|429)/.test(e.message)) throw e; console.log(`Gemini ${model} bezet (${e.message.match(/→ (\d+)/)?.[1]}), poging ${i + 1}`); await sleep(15000 * (i + 1)); }
     }
