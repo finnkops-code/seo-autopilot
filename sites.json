@@ -13,7 +13,8 @@
       "autoDir": "src/content/auto/",
       "rulesDir": "src/content/rules/",
       "state": "seo/state.json",
-      "report": "seo/REPORT.md"
+      "report": "seo/REPORT.md",
+      "extras": "src/data/seo/extras.json"
     },
     "brand": "World Golf News",
     "language": "en",
@@ -79,6 +80,12 @@
           "skipMaps": "news"
         }
       ]
+    },
+    "refresh": {
+      "perDay": 3,
+      "minQueryImpr": 5,
+      "cooldownDays": 45,
+      "evalDays": 28
     }
   }
 }

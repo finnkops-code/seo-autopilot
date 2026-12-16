@@ -10,12 +10,13 @@ on:
     - cron: "23 2 * * *"     # audit: dagelijks 02:23 UTC
     - cron: "47 6 * * *"     # opportunities: dagelijks 06:47 UTC (na de audit, Search Console-data van eergisteren)
     - cron: "15 7 * * 1"     # ga4: maandag 07:15 UTC
+    - cron: "37 8 * * *"     # refresh: dagelijks 08:37 UTC (content gap + refresh van bestaande pagina's)
   workflow_dispatch:
     inputs:
       job:
         description: "Job"
         type: choice
-        options: [pulse, audit, opportunities, ga4]
+        options: [pulse, audit, opportunities, ga4, refresh]
         default: pulse
       dry_run:
         description: "Proefdraai (niets wegschrijven)"
@@ -43,6 +44,7 @@ jobs:
             "23 2 * * *") echo "job=audit" >> "$GITHUB_OUTPUT" ;;
             "47 6 * * *") echo "job=opportunities" >> "$GITHUB_OUTPUT" ;;
             "15 7 * * 1") echo "job=ga4" >> "$GITHUB_OUTPUT" ;;
+            "37 8 * * *") echo "job=refresh" >> "$GITHUB_OUTPUT" ;;
             "") echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT" ;;
             *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;
           esac
