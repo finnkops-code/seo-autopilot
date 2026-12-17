@@ -86,6 +86,11 @@
       "minQueryImpr": 5,
       "cooldownDays": 45,
       "evalDays": 28
+    },
+    "courses": {
+      "perDay": 20,
+      "scan": 150,
+      "retryDays": 30
     }
   }
 }
