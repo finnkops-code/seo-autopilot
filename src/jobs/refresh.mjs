@@ -83,6 +83,8 @@ export default async function refresh({ site, state }) {
     if (done >= L.perDay || !hasLLM()) break;
     const r = await get(site.url + c.path, { redirect: 'follow' });
     if (!r.ok) continue;
+    // Pagina's op noindex (bijv. onverrijkte golfbanen) overslaan: uitbreiden levert daar niets op
+    if (/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(r.body)) continue;
     const text = pageText(r.body);
     const have = new Set(words(text).map(stem));
     const missing = c.gapQs.filter(q => { const w = words(q.query).map(stem); return w.length && w.some(x => !have.has(x)); })
@@ -126,12 +128,21 @@ Addition:\n${JSON.stringify(ext)}`, { temperature: 0, fullTries: 3 });
     out.push(`${c.decay ? 'Refresh' : 'Content gap'} ${c.path}: ${ext.sections.length} secties + ${(ext.faq || []).length} FAQ voor ${qs.slice(0, 4).join(', ')}${qs.length > 4 ? ' …' : ''}`);
   }
 
+  // AdSense-gereedheid: herindienen pas bij duidelijke interesse van gebruikers (afwijzing 17-12-2026, 'content van weinig waarde')
+  const clicks28 = Object.values(pages).reduce((a, p) => a + p.clicks, 0);
+  const ADS = site.adsenseReadyClicks28 || 1000;
+  const alerts = [];
+  if (clicks28 >= ADS && !state.adsenseReadyAlerted) {
+    state.adsenseReadyAlerted = today();
+    alerts.push({ title: 'AdSense: klaar om opnieuw in te dienen', body: `Organische klikken (28 dagen): **${clicks28}** (drempel ${ADS}). Vraag in AdSense een nieuwe beoordeling aan.` });
+  }
   if (done || out.some(o => /teruggedraaid/.test(o))) files[site.files.extras] = JSON.stringify(extras, null, 1) + '\n';
   const running = Object.entries(state.refresh).filter(([, e]) => e.status === 'running');
   const md = [
+    `AdSense-gereedheid: **${clicks28}** organische klikken in 28 dagen (drempel om opnieuw in te dienen: ${ADS}).`,
     `Kandidaten: **${cands.length}** pagina's met zoekopdrachten die ze niet goed beantwoorden of met dalend verkeer.`,
     out.length ? `**Acties vandaag:**\n${out.map(o => `- ${o}`).join('\n')}` : '**Acties vandaag:** geen.',
     `**Lopende uitbreidingen:** ${running.length}${running.length ? '\n' + running.slice(0, 15).map(([p, e]) => `- ${p} sinds ${e.date} (${e.reason}): ${e.queries.slice(0, 3).join(', ')}`).join('\n') : ''}`,
   ].join('\n\n');
-  return { reportTitle: title, report: md, files, forceCommit: out.length > 0, summary: `${done} uitbreidingen` };
+  return { reportTitle: title, report: md, files, alerts, forceCommit: out.length > 0, summary: `${done} uitbreidingen` };
 }
