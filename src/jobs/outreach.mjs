@@ -94,9 +94,10 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
 What we know about them: ${p.why}. Their homepage title: "${p.pageTitle}".
 Offer ONE thing: our free live golf leaderboard widget (${site.url}/widgets/) for their website (PGA Tour, DP World Tour, LIV Golf, LPGA; updates every minute; copy and paste; free, only a small credit line). If they are a blog or media site, mention instead that our tournament pages (${site.url}/tournaments/) and player profiles (${site.url}/players/) with every winner since 2016 are free to link to as a reference.
 Write the email in the language with ISO code "${p.lang}" (the language of their website); keep the product names in English.
-Rules: 70-120 words, friendly and direct. Do NOT claim to have visited, played, read or admired anything of theirs, and give no opinion about their course or site: we only know their name, type and website. No flattery, no invented facts, no pressure, plain text, sign as "Finn Kops, World Golf News". End with one sentence (in the same language) saying that if this isn't for them, they can just say so and we won't email again.
+Rules: 70-120 words, friendly and direct. Do NOT claim to have visited, played, read or admired anything of theirs, and give no opinion about their course or site: we only know their name, type and website. No flattery, no invented facts, no pressure, plain text, Right before the signature, add this sentence translated into the email's language: "If this isn't for you, just let me know and I won't email you again." Then sign as "Finn Kops, World Golf News". Nothing after the signature.
 Return JSON: {"subject":"max 60 characters","body":"..."}`, { temperature: 0.6 });
     if (!mail?.subject || !mail?.body || mail.body.length > 1400) continue;
+    if (!/World Golf News\s*$/.test(mail.body.trim())) mail.body = mail.body.trim().replace(/\n[^\n]*$/, m => /World Golf News/.test(m) ? m : '') ; // niets na de handtekening
     queue.push({ id: `${p.domain}-${today()}`, domain: p.domain, name: p.name, url: p.url, type: p.type, lang: p.lang, email: p.email, subject: mail.subject, body: mail.body, status: 'queued', created: today() });
     state.outreach.domains[p.domain] = { date: today(), status: 'queued' };
     out.push(`${p.name} (${p.domain}, ${p.type}) → ${p.email}`);
