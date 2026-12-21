@@ -76,9 +76,20 @@ Return JSON: {"title": "...", "description": "..."}`);
   }
 
   // 3. Striking distance → interne links
+  // Alleen tussen pagina's die nu live in de sitemap staan (audit-crawl): Search Console kent nog weken lang
+  // verwijderde URL's (bijv. de golfbanen, 410 sinds 17-12-2026). Oude links naar zulke pagina's ruimen we op.
+  const liveSet = new Set(Object.keys(titles));
+  const isLive = p => !liveSet.size || liveSet.has(p);
+  let pruned = 0;
+  for (const [sPath, arr] of Object.entries(links)) {
+    if (!isLive(sPath)) { delete links[sPath]; pruned++; continue; }
+    const keep = arr.filter(l => isLive(l.href)); pruned += arr.length - keep.length;
+    if (keep.length) links[sPath] = keep; else delete links[sPath];
+  }
+  if (pruned) out.push(`${pruned} interne link(s) naar of vanaf verwijderde pagina's opgeruimd`);
   let linkCount = 0;
-  const strong = Object.entries(pagesAgg).filter(([, p]) => p.clicks > 0 || p.impressions > 100).sort((a, b) => b[1].impressions - a[1].impressions);
-  const targets = Object.entries(pagesAgg).filter(([, p]) => p.position >= 5 && p.position <= 20 && p.impressions >= 30)
+  const strong = Object.entries(pagesAgg).filter(([p, v]) => isLive(p) && (v.clicks > 0 || v.impressions > 100)).sort((a, b) => b[1].impressions - a[1].impressions);
+  const targets = Object.entries(pagesAgg).filter(([path, p]) => isLive(path) && p.position >= 5 && p.position <= 20 && p.impressions >= 30)
     .sort((a, b) => b[1].impressions - a[1].impressions).slice(0, 15);
   for (const [tPath, t] of targets) {
     if (linkCount >= L.linksPerDay) break;
