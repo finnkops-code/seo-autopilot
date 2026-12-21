@@ -72,8 +72,8 @@ export async function json(prompt, { temperature = 0.4, fullTries = 1 } = {}) {
 // Geeft { data, sources } terug; data is de JSON uit het antwoord, sources de URL's die Google als bron gaf.
 export async function grounded(prompt, { temperature = 0.2 } = {}) {
   if (!process.env.GEMINI_API_KEY) return null;
-  // Search grounding zit op de gratis laag niet bij elk model; oudere 2.x-modellen eerst
-  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', MODEL]) {
+  // Search grounding: op de gratis laag nu vaak 429 (quotum). Dan valt de aanroeper terug op een andere bron.
+  for (const model of [process.env.GEMINI_SEARCH_MODEL || MODEL]) {
     for (let i = 0; i < 2; i++) {
       try {
         const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

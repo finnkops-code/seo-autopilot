@@ -22,6 +22,7 @@ async function findEmail(url) {
     if (!r?.ok) continue;
     for (const m of String(r.body).replace(/&#64;|\[at\]|\(at\)/gi, '@').matchAll(EMAIL)) {
       const e = m[0].toLowerCase();
+      if (/^(no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|webmaster|privacy|gdpr|avg)@/.test(e) || /\.(png|jpe?g|gif|webp|svg)$/.test(e)) continue;
       if (e.endsWith('@' + d) || e.split('@')[1]?.endsWith('.' + d)) found.add(e);
     }
     if (found.size) break;
@@ -61,7 +62,7 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
     const rows = r?.ok ? (JSON.parse(r.body).results?.bindings || []) : [];
     cands = rows.map(b => ({ name: b.itemLabel?.value, url: b.site?.value, type: 'golf club', why: `${b.itemLabel?.value} is a golf club or course listed on Wikidata with its own website.` }))
       .filter(s => s.url && s.name && !/^Q\d+$/.test(s.name) && !BIG.test(s.url) && !known.has(host(s.url)))
-      .sort(() => Math.random() - 0.5).slice(0, 40);
+      .sort(() => Math.random() - 0.5).slice(0, 80);
   }
 
   // 2. Controleren en contactadres zoeken
@@ -74,7 +75,8 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
     const email = await findEmail(s.url);
     if (!email) { state.outreach.domains[d] = { date: today(), status: 'no-email' }; continue; }
     const titleTag = (String(home.body).match(/<title[^>]*>([^<]*)/i) || [])[1]?.trim().slice(0, 120) || s.name;
-    ready.push({ ...s, domain: d, email, pageTitle: titleTag });
+    const lang = ((String(home.body).match(/<html[^>]*\blang=["']?([a-z]{2})/i) || [])[1] || 'en').toLowerCase();
+    ready.push({ ...s, domain: d, email, pageTitle: titleTag, lang });
   }
 
   // 3. Persoonlijke mail per site
@@ -82,10 +84,11 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
     const mail = await json(`Write a short cold email from Finn Kops, editor of World Golf News (${site.url}), to the team behind "${p.name}" (${p.url}, a ${p.type}).
 What we know about them: ${p.why}. Their homepage title: "${p.pageTitle}".
 Offer ONE thing: our free live golf leaderboard widget (${site.url}/widgets/) for their website (PGA Tour, DP World Tour, LIV Golf, LPGA; updates every minute; copy and paste; free, only a small credit line). If they are a blog or media site, mention instead that our tournament pages (${site.url}/tournaments/) and player profiles (${site.url}/players/) with every winner since 2016 are free to link to as a reference.
-Rules: 80-130 words, friendly and specific to them (one detail from what we know), no flattery, no invented facts about them, no pressure, plain text, sign as "Finn Kops, World Golf News". End with: "If this isn't for you, just let me know and I won't email again."
+Write the email in the language with ISO code "${p.lang}" (the language of their website); keep the product names in English.
+Rules: 80-130 words, friendly and specific to them (one detail from what we know), no flattery, no invented facts about them, no pressure, plain text, sign as "Finn Kops, World Golf News". End with one sentence (in the same language) saying that if this isn't for them, they can just say so and we won't email again.
 Return JSON: {"subject":"max 60 characters","body":"..."}`, { temperature: 0.6 });
     if (!mail?.subject || !mail?.body || mail.body.length > 1400) continue;
-    queue.push({ id: `${p.domain}-${today()}`, domain: p.domain, name: p.name, url: p.url, type: p.type, email: p.email, subject: mail.subject, body: mail.body, status: 'queued', created: today() });
+    queue.push({ id: `${p.domain}-${today()}`, domain: p.domain, name: p.name, url: p.url, type: p.type, lang: p.lang, email: p.email, subject: mail.subject, body: mail.body, status: 'queued', created: today() });
     state.outreach.domains[p.domain] = { date: today(), status: 'queued' };
     out.push(`${p.name} (${p.domain}, ${p.type}) → ${p.email}`);
   }
