@@ -78,20 +78,33 @@ export default async function growth({ site, state }) {
     const p = pathOf(r.page); if (!isLive(p)) continue;
     (byQuery[r.query] ||= []).push({ p, ...r });
   }
+  // Eenmalig (v2): links van de eerste versie opruimen, die koos de hoofdpagina alleen op klikken/positie
+  if (!state.cannibV2) {
+    for (const [k, arr] of Object.entries(links)) { links[k] = arr.filter(l => l.source !== 'cannibalisation'); if (!links[k].length) delete links[k]; }
+    state.cannib = {}; state.cannibV2 = true; out.push('Kannibalisatie-links van versie 1 opgeruimd');
+  }
   state.cannib ||= {};
+  // Relevantie: hoeveel woorden van de zoekopdracht in pad + H1 staan; bij gelijkspel wint de bovenliggende pagina
+  // (de hub boven het schema), daarna klikken en positie.
+  const words = q => q.toLowerCase().split(/\s+/).filter(w => w.length > 1);
+  const rel = (q, p) => { const hay = `${p} ${(titles[p]?.h || '')}`.toLowerCase().replace(/[-/]/g, ' '); return words(q).filter(w => hay.includes(w)).length; };
+  const depth = p => p.split('/').filter(Boolean).length;
   const conflicts = Object.entries(byQuery)
     .map(([q, arr]) => [q, arr.filter(x => x.impressions >= 5)])
     .filter(([q, arr]) => arr.length >= 2 && arr.reduce((a, x) => a + x.impressions, 0) >= G.minQueryImpr)
     .sort((a, b) => b[1].reduce((s, x) => s + x.impressions, 0) - a[1].reduce((s, x) => s + x.impressions, 0));
   let fixed = 0; const listed = [];
   for (const [q, arr] of conflicts) {
-    arr.sort((a, b) => b.clicks - a.clicks || a.position - b.position);
+    arr.sort((a, b) => rel(q, b.p) - rel(q, a.p) || depth(a.p) - depth(b.p) || b.clicks - a.clicks || a.position - b.position);
     const [main, ...rest] = arr;
+    // Geen duidelijke winnaar op inhoud (beide even relevant en even diep): niets doen, alleen melden
+    if (rest.length && rel(q, main.p) === rel(q, rest[0].p) && depth(main.p) === depth(rest[0].p) && main.clicks === rest[0].clicks) { listed.push(`"${q}": geen duidelijke hoofdpagina, overgeslagen`); continue; }
     listed.push(`"${q}": ${arr.map(x => `${x.p} (pos ${x.position.toFixed(1)}, ${x.impressions} vert.)`).join(' vs ')}`);
     if (fixed >= G.cannibPerDay) continue;
     for (const w of rest) {
       const key = `${q}|${w.p}`;
       if (state.cannib[key]) continue;
+      if ((links[main.p] || []).some(l => l.href === w.p && l.source === 'cannibalisation')) continue; // nooit over en weer
       if (addLink(w.p, main.p, q.replace(/\b\w/g, c => c.toUpperCase()), 'cannibalisation')) {
         state.cannib[key] = today(); fixed++;
         out.push(`Kannibalisatie "${q}": ${w.p} linkt nu naar ${main.p}`);
