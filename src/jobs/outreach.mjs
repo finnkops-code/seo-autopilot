@@ -49,7 +49,20 @@ export default async function outreach({ site, state }) {
 They should plausibly want a free live professional-golf leaderboard widget on their site or link to a golf results and history resource.
 Exclude big media, tours, governing bodies, social networks and shops. Only include sites you found in the search results, with their real homepage URL.
 Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|society|blog|travel|coaching|media","why":"one specific sentence about what is on the site"}]}`);
-  const cands = (res?.data?.sites || []).filter(s => s.url && !BIG.test(s.url) && !known.has(host(s.url))).slice(0, 25);
+  let cands = (res?.data?.sites || []).filter(s => s.url && !BIG.test(s.url) && !known.has(host(s.url))).slice(0, 25);
+  let via = 'Gemini + Google Search';
+  // Reserve zonder zoekmachine: golfclubs en -banen met een officiële website uit Wikidata (gratis, CC0)
+  if (!cands.length) {
+    via = 'Wikidata (golfclubs met officiële website)';
+    const countries = ['Q145', 'Q30', 'Q27', 'Q408', 'Q664', 'Q16', 'Q258', 'Q22', 'Q55', 'Q34', 'Q35', 'Q20'];
+    const c = countries[Math.floor(Date.now() / (7 * 864e5)) % countries.length];
+    const q = `SELECT ?item ?itemLabel ?site WHERE { VALUES ?type { wd:Q1048525 wd:Q11905862 } ?item wdt:P31/wdt:P279* ?type; wdt:P17 wd:${c}; wdt:P856 ?site. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 400`;
+    const r = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { redirect: 'follow', timeout: 60000, headers: { Accept: 'application/sparql-results+json' } }).catch(() => null);
+    const rows = r?.ok ? (JSON.parse(r.body).results?.bindings || []) : [];
+    cands = rows.map(b => ({ name: b.itemLabel?.value, url: b.site?.value, type: 'golf club', why: `${b.itemLabel?.value} is a golf club or course listed on Wikidata with its own website.` }))
+      .filter(s => s.url && s.name && !/^Q\d+$/.test(s.name) && !BIG.test(s.url) && !known.has(host(s.url)))
+      .sort(() => Math.random() - 0.5).slice(0, 40);
+  }
 
   // 2. Controleren en contactadres zoeken
   const ready = [];
@@ -80,7 +93,7 @@ Return JSON: {"subject":"max 60 characters","body":"..."}`, { temperature: 0.6 }
   const files = { [site.files.outreachQueue]: JSON.stringify(queue, null, 1) + '\n' };
   const queued = queue.filter(q => q.status === 'queued').length;
   const md = [
-    `Invalshoek deze week: _${angle}_. Gevonden: ${cands.length} nieuwe sites, ${ready.length} met contactadres, ${out.length} mails in de wachtrij.`,
+    `Bron: ${via}. Invalshoek deze week: _${angle}_. Gevonden: ${cands.length} nieuwe sites, ${ready.length} met contactadres, ${out.length} mails in de wachtrij.`,
     out.length ? out.map(o => `- ${o}`).join('\n') : '- geen nieuwe',
     `Wachtrij: **${queued}** klaar om te versturen (de WGN Data Hub verstuurt max. 10 per dag). Totaal benaderde domeinen: ${Object.keys(state.outreach.domains).length}.`,
   ].join('\n\n');

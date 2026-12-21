@@ -72,8 +72,9 @@ export async function json(prompt, { temperature = 0.4, fullTries = 1 } = {}) {
 // Geeft { data, sources } terug; data is de JSON uit het antwoord, sources de URL's die Google als bron gaf.
 export async function grounded(prompt, { temperature = 0.2 } = {}) {
   if (!process.env.GEMINI_API_KEY) return null;
-  for (const model of [MODEL, process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest']) {
-    for (let i = 0; i < 3; i++) {
+  // Search grounding zit op de gratis laag niet bij elk model; oudere 2.x-modellen eerst
+  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', MODEL]) {
+    for (let i = 0; i < 2; i++) {
       try {
         const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 300000,
@@ -90,6 +91,7 @@ export async function grounded(prompt, { temperature = 0.2 } = {}) {
       } catch (e) {
         console.log(`Gemini-search ${model} fout: ${e.message.slice(0, 300)}`);
         if (!/→ (5\d\d|429)/.test(e.message)) { llmLog.push({ provider: 'gemini-search', ok: false, error: e.message.slice(0, 100) }); break; }
+        if (/→ 429/.test(e.message)) break; // quotum op: volgend model
         await sleep(15000 * (i + 1));
       }
     }
