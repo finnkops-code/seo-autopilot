@@ -40,6 +40,7 @@ export default async function opportunities({ site, state }) {
   for (const [path, ex] of Object.entries(state.experiments)) {
     if (ex.status !== 'running' || daysSince(ex.start) < L.titleTestDays) continue;
     const now = pagesAgg[path];
+    ex.end = today();
     if (!now || now.impressions < 50) { ex.status = 'inconclusive'; out.push(`Test ${path}: te weinig vertoningen, override blijft staan`); continue; }
     // CTR vergelijken met wat bij de nieuwe positie verwacht mag worden (corrigeert voor rankingverschuivingen)
     const before = ex.baseline.ctr / expected(ex.baseline.position), after = now.ctr / expected(now.position);
@@ -114,7 +115,12 @@ Return JSON: {"title": "...", "description": "..."}`);
   const unseen = Object.keys(titles).filter(p => !seen.has(p)).sort(() => Math.random() - 0.5).slice(0, 60);
   const notIndexed = [];
   await pool(unseen, 4, async p => {
-    try { const r = await inspect(site.gscProperty, site.url + p); if (r.verdict !== 'PASS') notIndexed.push(`${p} (${r.coverage || r.verdict})`); }
+    try {
+      const r = await inspect(site.gscProperty, site.url + p);
+      // Bewaren voor de job growth (indexatie-boost)
+      (state.index ||= {})[p] = { date: today(), ok: r.verdict === 'PASS', coverage: r.coverage || r.verdict };
+      if (r.verdict !== 'PASS') notIndexed.push(`${p} (${r.coverage || r.verdict})`);
+    }
     catch (e) { if (!notIndexed.error) notIndexed.error = e.message.slice(0, 120); }
   });
 
