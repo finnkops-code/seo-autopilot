@@ -57,9 +57,14 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
     via = 'Wikidata (golfclubs met officiële website)';
     const countries = ['Q145', 'Q30', 'Q27', 'Q408', 'Q664', 'Q16', 'Q258', 'Q22', 'Q55', 'Q34', 'Q35', 'Q20'];
     const c = countries[Math.floor(Date.now() / (7 * 864e5)) % countries.length];
-    const q = `SELECT ?item ?itemLabel ?site WHERE { VALUES ?type { wd:Q1048525 wd:Q11905862 } ?item wdt:P31/wdt:P279* ?type; wdt:P17 wd:${c}; wdt:P856 ?site. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 400`;
-    const r = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { redirect: 'follow', timeout: 60000, headers: { Accept: 'application/sparql-results+json' } }).catch(() => null);
-    const rows = r?.ok ? (JSON.parse(r.body).results?.bindings || []) : [];
+    const q = `SELECT ?item ?itemLabel ?site WHERE { VALUES ?type { wd:Q1048525 wd:Q11905862 } ?item wdt:P31 ?type; wdt:P17 wd:${c}; wdt:P856 ?site. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 400`;
+    let rows = [];
+    for (let i = 0; i < 3 && !rows.length; i++) {
+      const r = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { redirect: 'follow', timeout: 90000, headers: { Accept: 'application/sparql-results+json' } }).catch(e => ({ ok: false, status: e.message }));
+      if (r?.ok) { try { rows = JSON.parse(r.body).results?.bindings || []; } catch {} }
+      else { console.log(`Wikidata poging ${i + 1}: ${r?.status}`); await new Promise(res => setTimeout(res, 20000)); }
+    }
+    console.log(`Wikidata ${c}: ${rows.length} clubs met website`);
     cands = rows.map(b => ({ name: b.itemLabel?.value, url: b.site?.value, type: 'golf club', why: `${b.itemLabel?.value} is a golf club or course listed on Wikidata with its own website.` }))
       .filter(s => s.url && s.name && !/^Q\d+$/.test(s.name) && !BIG.test(s.url) && !known.has(host(s.url)))
       .sort(() => Math.random() - 0.5).slice(0, 80);
