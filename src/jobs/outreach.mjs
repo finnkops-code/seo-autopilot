@@ -8,6 +8,7 @@
 //    Finns Gmail en stuurt na 7 dagen één herinnering. Elke domeinnaam wordt maar één keer benaderd.
 import { json, grounded, hasLLM } from '../lib/llm.mjs';
 import { get } from '../lib/http.mjs';
+import { decode } from '../lib/html.mjs';
 import { readJson } from '../lib/repo.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -56,7 +57,9 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
   if (!cands.length) {
     via = 'Wikidata (golfclubs met officiële website)';
     const countries = ['Q145', 'Q30', 'Q27', 'Q408', 'Q664', 'Q16', 'Q258', 'Q22', 'Q55', 'Q34', 'Q35', 'Q20'];
-    const c = countries[Math.floor(Date.now() / (7 * 864e5)) % countries.length];
+    const week = Math.floor(Date.now() / (7 * 864e5));
+    for (let k = 0; k < 4 && cands.length < 60; k++) {
+    const c = countries[(week * 4 + k) % countries.length];
     const q = `SELECT ?item ?itemLabel ?site WHERE { VALUES ?type { wd:Q1048525 wd:Q11905862 } ?item wdt:P31 ?type; wdt:P17 wd:${c}; wdt:P856 ?site. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 400`;
     let rows = [];
     for (let i = 0; i < 3 && !rows.length; i++) {
@@ -65,9 +68,10 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
       else { console.log(`Wikidata poging ${i + 1}: ${r?.status}`); await new Promise(res => setTimeout(res, 20000)); }
     }
     console.log(`Wikidata ${c}: ${rows.length} clubs met website`);
-    cands = rows.map(b => ({ name: b.itemLabel?.value, url: b.site?.value, type: 'golf club', why: `${b.itemLabel?.value} is a golf club or course listed on Wikidata with its own website.` }))
+    cands = cands.concat(rows.map(b => ({ name: b.itemLabel?.value, url: b.site?.value, type: 'golf club', why: `${b.itemLabel?.value} is a golf club or course listed on Wikidata with its own website.` }))
       .filter(s => s.url && s.name && !/^Q\d+$/.test(s.name) && !BIG.test(s.url) && !known.has(host(s.url)))
-      .sort(() => Math.random() - 0.5).slice(0, 80);
+      .sort(() => Math.random() - 0.5).slice(0, 40));
+    }
   }
 
   // 2. Controleren en contactadres zoeken
@@ -79,7 +83,7 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
     if (!home?.ok) { state.outreach.domains[d] = { date: today(), status: 'unreachable' }; continue; }
     const email = await findEmail(s.url);
     if (!email) { state.outreach.domains[d] = { date: today(), status: 'no-email' }; continue; }
-    const titleTag = (String(home.body).match(/<title[^>]*>([^<]*)/i) || [])[1]?.trim().slice(0, 120) || s.name;
+    const titleTag = decode((String(home.body).match(/<title[^>]*>([^<]*)/i) || [])[1] || '').trim().slice(0, 120) || s.name;
     const lang = ((String(home.body).match(/<html[^>]*\blang=["']?([a-z]{2})/i) || [])[1] || 'en').toLowerCase();
     ready.push({ ...s, domain: d, email, pageTitle: titleTag, lang });
   }
@@ -90,7 +94,7 @@ Return JSON: {"sites":[{"name":"...","url":"https://...","type":"golf club|socie
 What we know about them: ${p.why}. Their homepage title: "${p.pageTitle}".
 Offer ONE thing: our free live golf leaderboard widget (${site.url}/widgets/) for their website (PGA Tour, DP World Tour, LIV Golf, LPGA; updates every minute; copy and paste; free, only a small credit line). If they are a blog or media site, mention instead that our tournament pages (${site.url}/tournaments/) and player profiles (${site.url}/players/) with every winner since 2016 are free to link to as a reference.
 Write the email in the language with ISO code "${p.lang}" (the language of their website); keep the product names in English.
-Rules: 80-130 words, friendly and specific to them (one detail from what we know), no flattery, no invented facts about them, no pressure, plain text, sign as "Finn Kops, World Golf News". End with one sentence (in the same language) saying that if this isn't for them, they can just say so and we won't email again.
+Rules: 70-120 words, friendly and direct. Do NOT claim to have visited, played, read or admired anything of theirs, and give no opinion about their course or site: we only know their name, type and website. No flattery, no invented facts, no pressure, plain text, sign as "Finn Kops, World Golf News". End with one sentence (in the same language) saying that if this isn't for them, they can just say so and we won't email again.
 Return JSON: {"subject":"max 60 characters","body":"..."}`, { temperature: 0.6 });
     if (!mail?.subject || !mail?.body || mail.body.length > 1400) continue;
     queue.push({ id: `${p.domain}-${today()}`, domain: p.domain, name: p.name, url: p.url, type: p.type, lang: p.lang, email: p.email, subject: mail.subject, body: mail.body, status: 'queued', created: today() });
