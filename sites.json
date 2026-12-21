@@ -15,7 +15,8 @@
       "state": "seo/state.json",
       "report": "seo/REPORT.md",
       "extras": "src/data/seo/extras.json",
-      "fresh": "src/data/seo/fresh.json"
+      "fresh": "src/data/seo/fresh.json",
+      "outreachQueue": "seo/outreach-queue.json"
     },
     "brand": "World Golf News",
     "language": "en",
@@ -96,6 +97,9 @@
       "boostEveryDays": 30,
       "cannibPerDay": 10,
       "minQueryImpr": 20
+    },
+    "outreach": {
+      "perWeek": 15
     }
   }
 }

@@ -11,6 +11,7 @@ on:
     - cron: "47 6 * * *"     # opportunities: dagelijks 06:47 UTC (na de audit, Search Console-data van eergisteren)
     - cron: "15 7 * * 1"     # ga4: maandag 07:15 UTC
     - cron: "23 11 * * *"    # growth: dagelijks 11:23 UTC (nieuwe pagina's, indexatie-boost, kannibalisatie)
+    - cron: "13 9 * * 3"     # outreach: woensdag 09:13 UTC (prospects + persoonlijke mails in de wachtrij)
     - cron: "41 7 * * 1"     # weekly: maandag 07:41 UTC (weekoverzicht als issue)
     - cron: "37 8 * * *"     # refresh: dagelijks 08:37 UTC (content gap + refresh van bestaande pagina's)
   workflow_dispatch:
@@ -18,7 +19,7 @@ on:
       job:
         description: "Job"
         type: choice
-        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly]
+        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach]
         default: pulse
       dry_run:
         description: "Proefdraai (niets wegschrijven)"
@@ -49,6 +50,7 @@ jobs:
             "37 8 * * *") echo "job=refresh" >> "$GITHUB_OUTPUT" ;;
             "23 11 * * *") echo "job=growth" >> "$GITHUB_OUTPUT" ;;
             "41 7 * * 1") echo "job=weekly" >> "$GITHUB_OUTPUT" ;;
+            "13 9 * * 3") echo "job=outreach" >> "$GITHUB_OUTPUT" ;;
             "") echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT" ;;
             *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;
           esac

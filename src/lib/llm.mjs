@@ -67,3 +67,29 @@ export async function json(prompt, { temperature = 0.4, fullTries = 1 } = {}) {
   }
   return null;
 }
+
+// Gemini met Google Search (grounding): voor onderzoek waarbij echte, bestaande websites nodig zijn.
+// Geeft { data, sources } terug; data is de JSON uit het antwoord, sources de URL's die Google als bron gaf.
+export async function grounded(prompt, { temperature = 0.2 } = {}) {
+  if (!process.env.GEMINI_API_KEY) return null;
+  for (const model of [MODEL, process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest']) {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const j = await api(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, timeout: 300000,
+          body: { contents: [{ role: 'user', parts: [{ text: prompt + '\nAnswer with JSON only, in a ```json block.' }] }], tools: [{ google_search: {} }], generationConfig: { temperature, maxOutputTokens: 16384 } },
+        });
+        const c = j.candidates?.[0];
+        const text = c?.content?.parts?.map(p => p.text || '').join('') || '';
+        const sources = (c?.groundingMetadata?.groundingChunks || []).map(g => g.web?.uri).filter(Boolean);
+        const data = parse(text);
+        llmLog.push({ provider: 'gemini-search', ok: !!data });
+        if (data) return { data, sources };
+      } catch (e) {
+        if (!/→ (5\d\d|429)/.test(e.message)) { llmLog.push({ provider: 'gemini-search', ok: false, error: e.message.slice(0, 100) }); break; }
+        await sleep(15000 * (i + 1));
+      }
+    }
+  }
+  return null;
+}
