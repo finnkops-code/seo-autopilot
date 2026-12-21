@@ -85,7 +85,10 @@ export async function grounded(prompt, { temperature = 0.2 } = {}) {
         const data = parse(text);
         llmLog.push({ provider: 'gemini-search', ok: !!data });
         if (data) return { data, sources };
+        console.log(`Gemini-search ${model}: geen JSON (finish ${c?.finishReason}, ${text.length} tekens, ${sources.length} bronnen): ${text.slice(0, 300).replace(/\s+/g, ' ')}`);
+        break;
       } catch (e) {
+        console.log(`Gemini-search ${model} fout: ${e.message.slice(0, 300)}`);
         if (!/→ (5\d\d|429)/.test(e.message)) { llmLog.push({ provider: 'gemini-search', ok: false, error: e.message.slice(0, 100) }); break; }
         await sleep(15000 * (i + 1));
       }
