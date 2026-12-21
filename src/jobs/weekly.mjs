@@ -2,6 +2,8 @@
 // Search Console 7 dagen vs. de 7 dagen ervoor, stijgers en dalers, AI-zoekverkeer (ChatGPT, Perplexity, Gemini,
 // Copilot, Claude) uit GA4, wat de autopilot deed (tests, uitbreidingen, nieuwe pagina's, links) en de AdSense-drempel.
 import { gsc, ga4, hasGoogle } from '../lib/google.mjs';
+import { get } from '../lib/http.mjs';
+import { sitemapLocs } from '../lib/html.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysSince = d => (Date.now() - new Date(d).getTime()) / 864e5;
@@ -35,6 +37,25 @@ export default async function weekly({ site, state }) {
     state.aiPages = Object.fromEntries(aiPages);
   } catch (e) { aiErr = e.message.slice(0, 120); }
 
+  // Google Discover & News: de 8 nieuwste artikelen nalopen op de vereisten
+  const disc = [];
+  try {
+    const ns = await get(site.url + '/news-sitemap.xml', { redirect: 'follow' });
+    const arts = (ns.ok ? sitemapLocs(ns.body) : []).slice(0, 8);
+    for (const u of arts) {
+      const r = await get(u, { redirect: 'follow' }); if (!r.ok) { disc.push(`${pathOf(u)}: HTTP ${r.status}`); continue; }
+      const h = String(r.body); const miss = [];
+      if (!/max-image-preview:large/i.test(h)) miss.push('max-image-preview:large');
+      const w = +(h.match(/property=["']og:image:width["'][^>]*content=["'](\d+)/i) || h.match(/content=["'](\d+)["'][^>]*property=["']og:image:width/i) || [])[1] || 0;
+      if (!/property=["']og:image["']/i.test(h)) miss.push('og:image'); else if (w && w < 1200) miss.push(`afbeelding ${w}px (<1200)`);
+      if (!/"@type":\s*"(NewsArticle|Article)"/.test(h)) miss.push('NewsArticle-schema');
+      if (!/"author"/.test(h)) miss.push('auteur');
+      if (!/"dateModified"/.test(h)) miss.push('dateModified');
+      if (miss.length) disc.push(`${pathOf(u)}: ${miss.join(', ')}`);
+    }
+    state.discover = { date: today(), checked: arts.length, issues: disc.length };
+  } catch (e) { disc.push('controle mislukt: ' + e.message.slice(0, 80)); }
+
   // Wat de autopilot deed in 7 dagen
   const exps = Object.entries(state.experiments || {});
   const newTests = exps.filter(([, e]) => daysSince(e.start) <= 7).length;
@@ -59,6 +80,8 @@ export default async function weekly({ site, state }) {
     `- Content-uitbreidingen lopend: ${ref.filter(([, e]) => e.status === 'running').length}, behouden: ${ref.filter(([, e]) => e.status === 'kept').length}, teruggedraaid: ${ref.filter(([, e]) => e.status === 'reverted').length}`,
     `- Nieuwe pagina's in de sitemap: ${newPages}`,
     `- Extra interne links (indexatie en kannibalisatie): ${links}`,
+    `## Google Discover & News`,
+    state.discover?.checked ? (disc.length ? `Van de ${state.discover.checked} nieuwste artikelen missen er ${disc.length} iets:\n${disc.map(d => `- ${d}`).join('\n')}` : `Alle ${state.discover.checked} nieuwste artikelen voldoen (grote afbeelding, max-image-preview:large, NewsArticle, auteur, dateModified).`) : disc.join('; '),
     `## AdSense`,
     `Organische klikken laatste 28 dagen: **${clicks28}** van de 1.000 die nodig zijn om opnieuw in te dienen.`,
     `\nVolledig rapport: seo/REPORT.md in wgn-site.`,
