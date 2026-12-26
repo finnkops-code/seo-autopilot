@@ -5,25 +5,29 @@
 //    die in onze eigen artikelen van de laatste 72 uur niet voorkomen.
 // Uitvoer: seo/news-desk.md in wgn-site; bij een golftrend ook een melding (mail) zodat de nieuwsdesk er snel op zit.
 import { get } from '../lib/http.mjs';
-import { readJson } from '../lib/repo.mjs';
+import { readJson, listDir } from '../lib/repo.mjs';
+import { profileOf, siteRepoName } from '../lib/profile.mjs';
 import { decode } from '../lib/html.mjs';
 import { discoverCheck } from '../lib/discover.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const GOLF = /\b(golf|pga|lpga|liv golf|dp world tour|ryder cup|solheim|masters|open championship|u\.s\. open|the open|korn ferry|tee times?|leaderboard|birdie|hole[- ]in[- ]one|caddie)\b/i;
-const GEOS = ['US', 'GB', 'IE', 'AU', 'CA', 'ZA'];
-const NEWS_MAPS = [
-  ['Golf Monthly', 'https://www.golfmonthly.com/sitemap-news.xml'], ['Golf.com', 'https://golf.com/news-sitemap.xml'],
-  ["Today's Golfer", 'https://www.todays-golfer.com/sitemap-news.xml'], ['National Club Golfer', 'https://www.nationalclubgolfer.com/news-sitemap.xml'],
-  ['Golf Digest', 'https://www.golfdigest.com/sitemap-news.xml'], ['Golfweek', 'https://golfweek.usatoday.com/news-sitemap.xml'],
-  ['Bunkered', 'https://www.bunkered.co.uk/sitemap-news.xml'], ['Golf Channel', 'https://www.golfchannel.com/sitemap-news.xml'],
-];
 const tag = (xml, t) => [...xml.matchAll(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, 'gi'))].map(m => decode(m[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim()));
 
+// Namen waarop we letten: spelersprofielen (golf) of clubs uit de standen (voetbal)
+async function entityNames(site, F) {
+  if (!F.entitiesFile.endsWith('*')) return Object.values(await readJson(site.repo, F.entitiesFile, {}, site.branch)).filter(p => p.active !== false).map(p => p.name).filter(n => n.includes(' '));
+  const dir = F.entitiesFile.slice(0, -2), out = new Set();
+  for (const f of (await listDir(site.repo, dir, site.branch)).filter(f => f.endsWith('.json'))) {
+    const d = await readJson(site.repo, `${dir}/${f}`, {}, site.branch);
+    for (const g of d.groups || []) for (const r of g.rows) if (r.name.length > 6) out.add(r.name);
+  }
+  return [...out];
+}
+
 export default async function trends({ site, state }) {
-  const title = 'Nieuwsdesk: golftrends en nieuwsgaten (dagelijks)';
-  const players = Object.values(await readJson(site.repo, 'src/data/players/players.json', {}, site.branch)).filter(p => p.active !== false);
-  const names = players.map(p => p.name).filter(n => n.includes(' '));
+  const F = profileOf(site), GOLF = F.trend, GEOS = F.geos, NEWS_MAPS = F.newsMaps;
+  const title = `Nieuwsdesk: ${F.trendWord}trends en nieuwsgaten (dagelijks)`;
+  const names = await entityNames(site, F);
   const nameIn = t => names.filter(n => t.toLowerCase().includes(n.toLowerCase()));
 
   // 1. Google Trends
@@ -87,9 +91,9 @@ export default async function trends({ site, state }) {
   const md = [
     `# Nieuwsdesk ${today()}`,
     `Automatisch gemaakt door de SEO-autopilot (job trends). Bronnen: Google Trends (${GEOS.join(', ')}) en de news-sitemaps van ${reached.length ? reached.join(', ') : 'geen bereikbare concurrent'}.`,
-    `## Trending golfzoekopdrachten`,
-    hits.length ? hits.map(h => `- **${h.q}** (${h.geo}${h.traffic ? `, ${h.traffic}` : ''})${h.who.length ? ` · speler: ${h.who.join(', ')}` : ''}${h.news[0] ? ` · in het nieuws: ${h.news[0]}` : ''}`).join('\n') : '- Geen golfonderwerp in de trends vandaag.',
-    `## Spelers in het nieuws die wij nog niet hebben (laatste 36 uur)`,
+    `## Trending ${F.trendWord}zoekopdrachten`,
+    hits.length ? hits.map(h => `- **${h.q}** (${h.geo}${h.traffic ? `, ${h.traffic}` : ''})${h.who.length ? ` · ${F.entity}: ${h.who.join(', ')}` : ''}${h.news[0] ? ` · in het nieuws: ${h.news[0]}` : ''}`).join('\n') : `- Geen ${F.trendWord}onderwerp in de trends vandaag.`,
+    `## ${F.entities} in het nieuws die wij nog niet hebben (laatste 36 uur)`,
     ranked.length ? ranked.map(([n, arr]) => `- **${n}** (${new Set(arr.map(x => x.source)).size} bron(nen)): ${arr.slice(0, 2).map(x => `"${x.title}" (${x.source})`).join('; ')}`).join('\n') : '- Geen gaten gevonden.',
   ].join('\n\n') + '\n';
 
@@ -100,9 +104,9 @@ export default async function trends({ site, state }) {
   const newDisc = Object.entries(disc.issues).filter(([p]) => !state.trends.discoverSeen[p]);
   for (const [p] of newDisc) state.trends.discoverSeen[p] = today();
   for (const [p, d] of Object.entries(state.trends.discoverSeen)) if ((Date.now() - new Date(d)) / 864e5 > 30) delete state.trends.discoverSeen[p];
-  const alerts = fresh.length ? [{ title: `Golftrend ${today()}: ${fresh.slice(0, 3).map(h => h.q).join(', ')}`,
-    body: `Trending in Google:\n\n${fresh.map(h => `- **${h.q}** (${h.geo}${h.traffic ? `, ${h.traffic}` : ''})${h.news[0] ? `: ${h.news[0]}` : ''}${h.url ? ` (${h.url})` : ''}`).join('\n')}\n\nSnel een artikel hierover vergroot de kans op Top Stories. Volledig overzicht: seo/news-desk.md in wgn-site.` }] : [];
+  const alerts = fresh.length ? [{ title: F.maxTrendAlerts === 1 ? `${F.trendLabel}s ${today()}` : `${F.trendLabel} ${today()}: ${fresh.slice(0, 3).map(h => h.q).join(', ')}`,
+    body: `Trending in Google:\n\n${fresh.map(h => `- **${h.q}** (${h.geo}${h.traffic ? `, ${h.traffic}` : ''})${h.news[0] ? `: ${h.news[0]}` : ''}${h.url ? ` (${h.url})` : ''}`).join('\n')}\n\nSnel een artikel hierover vergroot de kans op Top Stories. Volledig overzicht: seo/news-desk.md in ${siteRepoName(site)}.` }] : [];
   if (newDisc.length) alerts.push({ title: `Discover: ${newDisc.length} nieuw artikel(en) missen iets (${today()})`, body: `Deze artikelen voldoen niet aan de eisen voor Google Discover:\n\n${newDisc.map(([p, m]) => `- ${site.url}${p}: ${m.join(', ')}`).join('\n')}\n\nMeestal is dit een te kleine uitgelichte afbeelding in WordPress (minimaal 1200px breed nodig).` });
-  const report = `Discover-check: ${disc.checked} nieuwste artikelen, ${Object.keys(disc.issues).length} met een probleem${Object.keys(disc.issues).length ? ` (${Object.entries(disc.issues).map(([p, m]) => `${p}: ${m.join(', ')}`).join('; ')})` : ''}. Trends-feeds (items per land): ${trendStatus.join(', ')}. ${hits.length} golftrend(s) (${fresh.length} nieuw), ${ranked.length} speler(s) in het nieuws die wij nog niet hebben. Overzicht: seo/news-desk.md.${reached.length < NEWS_MAPS.length ? ` News-sitemaps niet bereikbaar: ${NEWS_MAPS.filter(([n]) => !reached.includes(n)).map(([n]) => n).join(', ')}.` : ''}`;
+  const report = `Discover-check: ${disc.checked} nieuwste artikelen, ${Object.keys(disc.issues).length} met een probleem${Object.keys(disc.issues).length ? ` (${Object.entries(disc.issues).map(([p, m]) => `${p}: ${m.join(', ')}`).join('; ')})` : ''}. Trends-feeds (items per land): ${trendStatus.join(', ')}. ${hits.length} ${F.trendWord}trend(s) (${fresh.length} nieuw), ${ranked.length} ${F.entity}(s) in het nieuws die wij nog niet hebben. Overzicht: seo/news-desk.md.${reached.length < NEWS_MAPS.length ? ` News-sitemaps niet bereikbaar: ${NEWS_MAPS.filter(([n]) => !reached.includes(n)).map(([n]) => n).join(', ')}.` : ''}`;
   return { reportTitle: title, report, files: { [site.files.newsDesk]: md }, alerts, forceCommit: true, summary: `${hits.length} trends, ${ranked.length} gaten` };
 }

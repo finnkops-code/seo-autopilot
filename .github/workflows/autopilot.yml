@@ -3,7 +3,7 @@ name: SEO autopilot
 #   GOOGLE_SA_JSON  service-account-JSON (Search Console + GA4, alleen-lezen)
 #   GEMINI_API_KEY  gratis sleutel uit Google AI Studio (tekst voor titels en nieuwe pagina's)
 #   CF_AI_TOKEN     Cloudflare API-token met 'Workers AI: Read' (gratis reserve als Gemini vol zit)
-#   SITE_TOKEN      fine-grained GitHub-token met Contents + Issues (read/write) op alleen finnkops-code/wgn-site
+#   SITE_TOKEN      fine-grained GitHub-token met Contents + Issues (read/write) op finnkops-code/wgn-site en finnkops-code/wfn-site
 # Rapport, toestand en wijzigingen gaan naar de privé site-repo (map seo/), niet naar deze repo.
 on:
   schedule:
@@ -24,6 +24,11 @@ on:
         type: choice
         options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends]
         default: pulse
+      site:
+        description: "Site"
+        type: choice
+        options: [wgn, wfn]
+        default: wgn
       dry_run:
         description: "Proefdraai (niets wegschrijven)"
         type: boolean
@@ -31,11 +36,17 @@ on:
 permissions:
   contents: read
   models: read
-concurrency:
-  group: seo-autopilot-${{ github.event.schedule || inputs.job }}
-  cancel-in-progress: false
 jobs:
   run:
+    # Geplande runs doen alle sites na elkaar (deelt de gratis Gemini-limiet); een site met enabled: false stopt meteen
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        site: ${{ fromJSON(github.event_name == 'schedule' && '["wgn","wfn"]' || format('["{0}"]', inputs.site)) }}
+    concurrency:
+      group: seo-autopilot-${{ matrix.site }}-${{ github.event.schedule || inputs.job }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -60,7 +71,7 @@ jobs:
             *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;
           esac
       - name: Draaien
-        run: node src/run.mjs ${{ steps.pick.outputs.job }} wgn
+        run: node src/run.mjs ${{ steps.pick.outputs.job }} ${{ matrix.site }}
         env:
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

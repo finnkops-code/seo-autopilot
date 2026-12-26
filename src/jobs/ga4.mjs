@@ -7,6 +7,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default async function ga4Job({ site, state }) {
   if (!hasGoogle()) return { reportTitle: 'GA4 organisch (wekelijks)', report: 'Overgeslagen: secret GOOGLE_SA_JSON ontbreekt.', state: false };
+  if (!site.ga4Property) return { reportTitle: 'GA4 organisch (wekelijks)', report: 'Overgeslagen: nog geen GA4-property ingesteld in sites.json.', state: false };
   const rows = await ga4(site.ga4Property, { dimensions: ['landingPage'], metrics: ['sessions', 'engagementRate', 'averageSessionDuration', 'screenPageViewsPerSession'], days: 28 });
   const pages = rows.filter(r => r.landingPage && r.landingPage !== '(not set)');
   const total = pages.reduce((a, r) => a + r.sessions, 0);

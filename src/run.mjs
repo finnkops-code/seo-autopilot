@@ -8,8 +8,12 @@ import { llmLog } from './lib/llm.mjs';
 const [job = 'pulse', siteKey = 'wgn'] = process.argv.slice(2);
 const DRY = process.env.DRY_RUN === '1';
 const sites = JSON.parse(readFileSync(new URL('../sites.json', import.meta.url), 'utf8'));
+if (!sites[siteKey]) throw new Error(`Onbekende site: ${siteKey}`);
 const site = { key: siteKey, ...sites[siteKey] };
 if (!site.url) throw new Error(`Onbekende site: ${siteKey}`);
+
+// Site nog niet live: niets doen (en dus ook geen storingsmails)
+if (site.enabled === false) { console.log(`${site.name} staat nog uit (enabled: false in sites.json).`); process.exit(0); }
 
 const mod = await import(`./jobs/${job}.mjs`);
 const state = await loadState(site);

@@ -1,5 +1,6 @@
 {
   "wgn": {
+    "profile": "golf",
     "name": "World Golf News",
     "url": "https://worldgolfnews.org",
     "gscProperty": "sc-domain:worldgolfnews.org",
@@ -106,6 +107,114 @@
       ]
     },
     "outreach": {
+      "perWeek": 15
+    }
+  },
+  "wfn": {
+    "enabled": false,
+    "profile": "football",
+    "name": "World Football News",
+    "url": "https://worldfootballnews.org",
+    "gscProperty": "sc-domain:worldfootballnews.org",
+    "ga4Property": "",
+    "repo": "finnkops-code/wfn-site",
+    "branch": "main",
+    "sitemap": "https://worldfootballnews.org/sitemap_index.xml",
+    "files": {
+      "overrides": "src/data/seo/overrides.json",
+      "links": "src/data/seo/links.json",
+      "autoDir": "src/content/auto/",
+      "rulesDir": "src/content/rules/",
+      "state": "seo/state.json",
+      "report": "seo/REPORT.md",
+      "extras": "src/data/seo/extras.json",
+      "fresh": "src/data/seo/fresh.json",
+      "outreachQueue": "seo/outreach-queue.json",
+      "noindex": "src/data/seo/noindex.json",
+      "newsDesk": "seo/news-desk.md",
+      "recrawl": "src/data/seo/recrawl.json"
+    },
+    "brand": "World Football News",
+    "language": "en",
+    "topic": "football (soccer) worldwide: news, live scores, league tables, fixtures, clubs, the Laws of the Game and how competitions work",
+    "autoContent": {
+      "enabled": true,
+      "hub": "/football-rules/",
+      "maxPerDay": 3,
+      "maxPublishedPerDay": 2
+    },
+    "limits": {
+      "titleTestsPerDay": 8,
+      "titleTestDays": 28,
+      "linksPerDay": 25,
+      "linksPerSource": 6,
+      "crawlMax": 3000,
+      "crawlConcurrency": 6
+    },
+    "research": {
+      "seeds": [
+        "football rules",
+        "offside rule",
+        "football positions",
+        "football formations",
+        "football tactics",
+        "football terms",
+        "champions league format",
+        "premier league rules",
+        "how does promotion",
+        "world cup qualification",
+        "football transfer",
+        "football for beginners",
+        "football training",
+        "goalkeeper",
+        "penalty shootout",
+        "football leagues",
+        "football stadiums",
+        "soccer rules"
+      ],
+      "competitors": [
+        {
+          "domain": "www.fourfourtwo.com",
+          "include": "/(features|advice|performance|how-to|explained)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "www.goal.com",
+          "include": "/en/(lists|news/.*(explained|what-is|how))",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "www.90min.com",
+          "include": "(explained|what-is|how-|rules|format)",
+          "skipMaps": "news"
+        },
+        {
+          "domain": "worldsoccertalk.com",
+          "include": "(explained|what-is|how-|rules|guide)",
+          "skipMaps": "news"
+        }
+      ]
+    },
+    "refresh": {
+      "perDay": 3,
+      "minQueryImpr": 5,
+      "cooldownDays": 45,
+      "evalDays": 28
+    },
+    "growth": {
+      "freshDays": 14,
+      "freshMax": 24,
+      "boostAfterDays": 21,
+      "boostPerDay": 10,
+      "boostEveryDays": 30,
+      "cannibPerDay": 10,
+      "minQueryImpr": 20,
+      "noindexTypes": [
+        "/teams/"
+      ]
+    },
+    "outreach": {
+      "enabled": false,
       "perWeek": 15
     }
   }

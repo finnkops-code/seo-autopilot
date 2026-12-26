@@ -4,6 +4,7 @@
 // 2. Refresh: pagina's waarvan klikken of vertoningen >= 30% dalen t.o.v. de 28 dagen ervoor → dezelfde behandeling.
 // 3. Na 28 dagen meten we de doel-queries: beter of gelijk = houden, duidelijk slechter = uitbreiding weer weghalen.
 // Uitbreidingen staan in src/data/seo/extras.json (Base.astro toont ze onder de pagina, met FAQ-schema).
+import { profileOf } from '../lib/profile.mjs';
 import { gsc, hasGoogle } from '../lib/google.mjs';
 import { json, hasLLM } from '../lib/llm.mjs';
 import { loadJsonFile } from '../lib/state.mjs';
@@ -12,11 +13,10 @@ import { decode } from '../lib/html.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysSince = d => (Date.now() - new Date(d).getTime()) / 864e5;
-const STOP = new Set('the a an of in on at to for and or is are was were be by with vs versus how what why when where who which do does can you your my i me best golf'.split(' '));
+const STOP = new Set('the a an of in on at to for and or is are was were be by with vs versus how what why when where who which do does can you your my i me best golf football soccer'.split(' '));
 const words = q => q.toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
 const stem = w => w.replace(/(ies|es|s|ing|ed)$/, '');
 // Pagina's waar uitbreiden niet past: nieuws (tijdgebonden) en live data-pagina's
-const SKIP = [/^\/news\//, /^\/tours\/[^/]+\/(leaderboard|schedule|money-list|news)\//, /^\/(golf-news|golf-leaderboards|golf-schedule|search|account)\//, /^\/$/];
 
 function pageText(html) {
   const body = html.slice(Math.max(0, html.search(/<main\b/i)));
@@ -25,6 +25,7 @@ function pageText(html) {
 }
 
 export default async function refresh({ site, state }) {
+  const SKIP = profileOf(site).refreshSkip;
   const title = 'Content gap & refresh (dagelijks)';
   if (!hasGoogle()) return { reportTitle: title, report: 'Overgeslagen: secret GOOGLE_SA_JSON ontbreekt.', state: false };
   const L = { perDay: 3, minQueryImpr: 5, cooldownDays: 45, evalDays: 28, ...(site.refresh || {}) };
@@ -108,8 +109,8 @@ Searches (impressions, position): ${targets.map(q => `${q.query} (${q.impression
 Current page text (excerpt):\n${text.slice(0, 7000)}
 Return JSON: {"sections":[{"h":"...","p":["..."]}],"faq":[["question","answer"]],"factRisk":"low|medium|high"}`, { temperature: 0.4, fullTries: 3 });
     if (!ext || !Array.isArray(ext.sections) || !ext.sections.length || ext.factRisk === 'high') { out.push(`Uitbreiding ${c.path} overgeslagen (geen bruikbare tekst of hoog feitenrisico)`); continue; }
-    const check = await json(`You are a strict golf fact-checker. Today is ${today()}.
-Check every claim in this addition to the page "${h1}" (Rules of Golf 2023 edition, World Handicap System, technique, course and tour facts, history).
+    const check = await json(`You are a strict ${profileOf(site).sport} fact-checker. Today is ${today()}.
+Check every claim in this addition to the page "${h1}" (${profileOf(site).refreshScope}).
 Also reject it if it is thin, promotional, repeats the page, or contains invented numbers.
 Return JSON: {"accurate": true|false, "confidence": 0-1, "problems": ["..."]}
 Addition:\n${JSON.stringify(ext)}`, { temperature: 0, fullTries: 3 });

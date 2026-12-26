@@ -35,6 +35,7 @@ async function findEmail(url) {
 export default async function outreach({ site, state }) {
   const title = 'Outreach (wekelijks)';
   const O = { perWeek: 15, ...(site.outreach || {}) };
+  if (O.enabled === false) return { reportTitle: title, report: 'Staat uit voor deze site.', state: false };
   if (!hasLLM()) return { reportTitle: title, report: 'Overgeslagen: geen Gemini-sleutel.', state: false };
   state.outreach ||= { domains: {} };
   const queue = await readJson(site.repo, site.files.outreachQueue, [], site.branch);

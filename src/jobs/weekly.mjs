@@ -74,7 +74,7 @@ export default async function weekly({ site, state }) {
     state.discover?.checked ? (disc.length ? `Van de ${state.discover.checked} nieuwste artikelen missen er ${disc.length} iets:\n${disc.map(d => `- ${d}`).join('\n')}` : `Alle ${state.discover.checked} nieuwste artikelen voldoen (grote afbeelding, max-image-preview:large, NewsArticle, auteur, dateModified).`) : disc.join('; '),
     `## AdSense`,
     `Organische klikken laatste 28 dagen: **${clicks28}** van de 1.000 die nodig zijn om opnieuw in te dienen.`,
-    `\nVolledig rapport: seo/REPORT.md in wgn-site.`,
+    `\nVolledig rapport: seo/REPORT.md in ${site.repo.split('/')[1]}.`,
   ].join('\n\n');
   const md = `Weekoverzicht verstuurd als issue. Klikken ${S.c} (${pct(S.c, P.c)}), vertoningen ${S.i} (${pct(S.i, P.i)}), AI-sessies ${aiSessions}.`;
   return { reportTitle: 'Weekoverzicht (maandag)', report: md, alerts: [{ title: `Weekoverzicht SEO ${today()}`, body }], forceCommit: true, summary: 'weekoverzicht' };

@@ -1,6 +1,9 @@
 # SEO Autopilot
 
 Draait dag en nacht op GitHub Actions en verbetert de SEO van [World Golf News](https://worldgolfnews.org) zonder tussenkomst.
+
+**Meerdere sites:** `sites.json` heeft één blok per site (`wgn`, `wfn`); wat per sport verschilt staat in `src/lib/profile.mjs`.
+`enabled: false` = site nog niet live, alle jobs slaan hem over.
 Deze repo is openbaar (onbeperkte gratis Actions-minuten) en bevat alleen code. Data, rapport en wijzigingen staan in de
 privé site-repo `finnkops-code/wgn-site` onder `seo/`; sleutels staan in de repository secrets.
 

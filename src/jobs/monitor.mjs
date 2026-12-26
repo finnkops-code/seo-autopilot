@@ -8,6 +8,7 @@ import { gsc, hasGoogle } from '../lib/google.mjs';
 import { sitemapLocs } from '../lib/html.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { profileOf } from '../lib/profile.mjs';
 
 // Reserve zonder sleutel of quotum: Lighthouse zelf draaien in de GitHub-runner (Chrome staat er standaard op)
 function lighthouse(url) {
@@ -23,8 +24,6 @@ const REQUIRED = {
   Person: ['name'], ProfilePage: ['mainEntity'], FAQPage: ['mainEntity'], SportsEvent: ['name', 'startDate', 'location'],
   BreadcrumbList: ['itemListElement'], Organization: ['name', 'logo'], WebSite: ['name', 'url'], ItemList: ['itemListElement'],
 };
-const TEMPLATES = [['home', /^\/$/], ['nieuws', /^\/news\/[^/]+\/$/], ['speler', /^\/players\/[^/]+\/$/], ['toernooi', /^\/tournaments\/[^/]+\/$/],
-  ['tour', /^\/tours\/[^/]+\/$/], ['gids', /^\/golf-guides\/[^/]+\/$/], ['regel', /^\/golf-rules\/[^/]+\/$/]];
 
 function ldNodes(html) {
   const out = [];
@@ -49,7 +48,7 @@ export default async function monitor({ site, state }) {
     if (sm.endsWith('index.xml')) { for (const child of locs.slice(0, 8)) { const c = await get(child, { redirect: 'follow' }).catch(() => null); if (c?.ok) sitemapLocs(c.body).forEach(u => urls.add(new URL(u).pathname)); } }
     else locs.forEach(u => urls.add(new URL(u).pathname));
   }
-  const sample = TEMPLATES.map(([name, re]) => [name, [...urls].find(p => re.test(p))]).filter(([, p]) => p);
+  const sample = profileOf(site).templates.map(([name, re]) => [name, [...urls].find(p => re.test(p))]).filter(([, p]) => p);
 
   // 1. Schema
   const schemaErr = [];
@@ -119,7 +118,7 @@ export default async function monitor({ site, state }) {
   const newHosts = Object.keys(hosts).filter(h => !known[h]);
   for (const h of newHosts) known[h] = today();
   lines.push(`**Widget-adoptie** (35 dagen): ${Object.keys(hosts).length ? Object.entries(hosts).sort((a, b) => b[1].views - a[1].views).map(([h, x]) => `${h} (${x.views} weergaven, ${[...x.tours].join('/')})`).join(', ') : 'nog geen externe sites'}.`);
-  if (newHosts.length) alerts.push({ title: `Widget ingesloten door ${newHosts.join(', ')}`, body: `De leaderboard-widget draait nu op: ${newHosts.map(h => `https://${h}`).join(', ')}. Controleer of de bronvermelding (link naar worldgolfnews.org) er nog staat; een korte bedankmail is een goede linkbuilding-kans.` });
+  if (newHosts.length) alerts.push({ title: `Widget ingesloten door ${newHosts.join(', ')}`, body: `De widget draait nu op: ${newHosts.map(h => `https://${h}`).join(', ')}. Controleer of de bronvermelding (link naar ${new URL(site.url).hostname}) er nog staat; een korte bedankmail is een goede linkbuilding-kans.` });
 
   return { reportTitle: 'Monitor: schema, Core Web Vitals, rankings, widget', report: lines.join('\n\n'), alerts, forceCommit: true, summary: `${schemaErr.length} schemafouten, ${newHosts.length} nieuwe widget-sites` };
 }
