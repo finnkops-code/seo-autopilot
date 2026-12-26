@@ -74,7 +74,9 @@ export default async function monitor({ site, state }) {
 
   // 2. Core Web Vitals (PageSpeed Insights, mobiel). Zonder sleutel is het quotum klein: max. 4 types per dag, roterend.
   const psi = (M.psi ||= {});
-  const order = sample.slice().sort((a, b) => (psi[a[0]]?.score != null) - (psi[b[0]]?.score != null) || (psi[a[0]]?.date || '').localeCompare(psi[b[0]]?.date || '')).slice(0, 4);
+  // Volgorde: eerst trage types zonder diagnose, dan nooit gemeten, dan het oudst gemeten
+  const prio = n => { const x = psi[n]; return x?.lcp > 2500 && !x.lcpEl ? 0 : x?.score == null ? 1 : 2; };
+  const order = sample.slice().sort((a, b) => prio(a[0]) - prio(b[0]) || (psi[a[0]]?.date || '').localeCompare(psi[b[0]]?.date || '')).slice(0, 4);
   for (const [name, p] of order) {
     const key = process.env.PSI_API_KEY ? `&key=${process.env.PSI_API_KEY}` : '';
     const r = await get(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(site.url + p)}&strategy=mobile&category=performance${key}`, { timeout: 90000 }).catch(() => null);
