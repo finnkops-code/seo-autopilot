@@ -116,7 +116,7 @@
     "name": "World Football News",
     "url": "https://worldfootballnews.org",
     "gscProperty": "sc-domain:worldfootballnews.org",
-    "ga4Property": "",
+    "ga4Property": "571664354",
     "repo": "finnkops-code/wfn-site",
     "branch": "main",
     "sitemap": "https://worldfootballnews.org/sitemap_index.xml",
