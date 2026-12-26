@@ -111,7 +111,7 @@
     }
   },
   "wfn": {
-    "enabled": false,
+    "enabled": true,
     "profile": "football",
     "name": "World Football News",
     "url": "https://worldfootballnews.org",
