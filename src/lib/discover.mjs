@@ -6,7 +6,14 @@ import { sitemapLocs, decode } from './html.mjs';
 export async function discoverCheck(site, n = 8) {
   const pathOf = u => new URL(u).pathname;
   const ns = await get(site.url + '/news-sitemap.xml', { redirect: 'follow' });
-  const arts = (ns.ok ? sitemapLocs(ns.body) : []).slice(0, n);
+  let arts = (ns.ok ? sitemapLocs(ns.body) : []).slice(0, n);
+  // Nieuws-sitemap bevat alleen de laatste 48 uur; anders de nieuwste uit de artikel-sitemap (op lastmod)
+  if (arts.length < n) {
+    const ps = await get(site.url + '/post-sitemap.xml', { redirect: 'follow' });
+    const rows = ps.ok ? [...String(ps.body).matchAll(/<url>[\s\S]*?<loc>([^<]+)<\/loc>[\s\S]*?(?:<lastmod>([^<]+)<\/lastmod>)?[\s\S]*?<\/url>/g)].map(m => [m[1].trim(), m[2] || '']) : [];
+    rows.sort((a, b) => b[1].localeCompare(a[1]));
+    for (const [u] of rows) { if (arts.length >= n) break; if (!arts.includes(u)) arts.push(u); }
+  }
   const issues = {};
   for (const u of arts) {
     const r = await get(u, { redirect: 'follow' }); if (!r.ok) { issues[pathOf(u)] = [`HTTP ${r.status}`]; continue; }
