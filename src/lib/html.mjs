@@ -14,7 +14,7 @@ export function analyse(html, pageUrl) {
   const title = text((head.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]);
   const canonicalTag = tags(head, 'link').find(t => /(^|\s)canonical(\s|$)/i.test(attr(t, 'rel') || ''));
   const body = html.slice(head.length);
-  const main = body.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, '');
+  const main = body.replace(/<(script|style|noscript|textarea)[\s\S]*?<\/\1>/gi, '');
   const h1 = (main.match(/<h1\b[\s\S]*?<\/h1>/gi) || []).map(text);
   const links = [];
   for (const t of tags(main, 'a')) {
