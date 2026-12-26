@@ -2,6 +2,7 @@ name: SEO autopilot
 # Openbare repo = onbeperkte gratis Actions-minuten. Geheimen staan alleen in de repository secrets:
 #   GOOGLE_SA_JSON  service-account-JSON (Search Console + GA4, alleen-lezen)
 #   GEMINI_API_KEY  gratis sleutel uit Google AI Studio (tekst voor titels en nieuwe pagina's)
+#   CF_AI_TOKEN     Cloudflare API-token met 'Workers AI: Read' (gratis reserve als Gemini vol zit)
 #   SITE_TOKEN      fine-grained GitHub-token met Contents + Issues (read/write) op alleen finnkops-code/wgn-site
 # Rapport, toestand en wijzigingen gaan naar de privé site-repo (map seo/), niet naar deze repo.
 on:
@@ -59,6 +60,7 @@ jobs:
         env:
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
           SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}

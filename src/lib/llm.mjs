@@ -46,10 +46,29 @@ async function githubModels(prompt, temperature, _ = 1) {
   return j.choices?.[0]?.message?.content || '';
 }
 
-export function hasLLM() { return !!(process.env.GEMINI_API_KEY || process.env.GITHUB_TOKEN); }
+// Gratis reserve: Cloudflare Workers AI (dagelijks gratis tegoed op Finns Cloudflare-account). Werkt zodra de secret
+// CF_AI_TOKEN (API-token met recht 'Workers AI: Read') in deze repo staat; het account-ID is niet geheim.
+const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || 'b260d75c375bf09e7278ac02db844340';
+async function cloudflareAI(prompt, temperature, _ = 1) {
+  let last;
+  for (const model of ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast']) {
+    try {
+      const j = await api(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
+        method: 'POST', timeout: 180000, headers: { Authorization: `Bearer ${process.env.CF_AI_TOKEN}` },
+        body: { temperature, max_tokens: 4096, messages: [{ role: 'system', content: 'Reply with valid JSON only, no explanation.' }, { role: 'user', content: prompt }] },
+      });
+      const r = j.result?.response;
+      return typeof r === 'string' ? r : JSON.stringify(r ?? '');
+    } catch (e) { last = e; if (!/→ (5\d\d|429)/.test(e.message)) throw e; }
+  }
+  throw last;
+}
+
+export function hasLLM() { return !!(process.env.GEMINI_API_KEY || process.env.CF_AI_TOKEN); }
 
 export async function json(prompt, { temperature = 0.4, fullTries = 1 } = {}) {
-  const providers = [process.env.GEMINI_API_KEY && ['gemini', gemini], process.env.GITHUB_TOKEN && ['github', githubModels]].filter(Boolean);
+  // GitHub Models antwoordt al weken alleen 'OK' en is daarom geschrapt
+  const providers = [process.env.GEMINI_API_KEY && ['gemini', gemini], process.env.CF_AI_TOKEN && ['cloudflare', cloudflareAI]].filter(Boolean);
   for (const [name, fn] of providers) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
