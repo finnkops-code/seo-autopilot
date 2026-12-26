@@ -16,7 +16,9 @@
       "report": "seo/REPORT.md",
       "extras": "src/data/seo/extras.json",
       "fresh": "src/data/seo/fresh.json",
-      "outreachQueue": "seo/outreach-queue.json"
+      "outreachQueue": "seo/outreach-queue.json",
+      "noindex": "src/data/seo/noindex.json",
+      "newsDesk": "seo/news-desk.md"
     },
     "brand": "World Golf News",
     "language": "en",
@@ -96,7 +98,11 @@
       "boostPerDay": 10,
       "boostEveryDays": 30,
       "cannibPerDay": 10,
-      "minQueryImpr": 20
+      "minQueryImpr": 20,
+      "noindexTypes": [
+        "/players/",
+        "/tournaments/"
+      ]
     },
     "outreach": {
       "perWeek": 15

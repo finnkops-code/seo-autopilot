@@ -113,10 +113,38 @@ export default async function growth({ site, state }) {
   }
   files[site.files.links] = JSON.stringify(links, null, 1) + '\n';
 
+  // 4. Indexatie-diagnose per paginatype, met Googlebot-bezoeken uit de Worker (/_seo/crawl.json, 35 dagen)
+  const crawl = {};
+  try {
+    const r = await get(site.url + '/_seo/crawl.json?days=35');
+    if (r.ok) for (const day of Object.values(JSON.parse(r.body).data || {})) for (const [p, n] of Object.entries(day)) crawl[p] = (crawl[p] || 0) + n;
+  } catch {}
+  const typeOf = p => { const s = p.split('/').filter(Boolean); return s.length === 0 ? 'home' : s.length === 1 ? 'hubs' : `/${s[0]}/`; };
+  const T = {};
+  for (const p of live) {
+    const t = typeOf(p); const x = (T[t] ||= { pages: 0, impr: 0, notIdx: 0, inspected: 0, crawled: 0 });
+    x.pages++; if (pages[p]) x.impr++; if (crawl[p]) x.crawled++;
+    const ins = state.index?.[p]; if (ins) { x.inspected++; if (!ins.ok) x.notIdx++; }
+  }
+  const crawlTotal = Object.values(crawl).reduce((a, b) => a + b, 0);
+  // Automatische noindex: gecrawld (≥2x) maar na 60 dagen niet geïndexeerd en nooit vertoningen → Google vindt de pagina
+  // te dun; noindex voorkomt dat zulke pagina's de kwaliteitsindruk van de hele site drukken. Max. 25 per dag.
+  const noindex = await loadJsonFile(site, 'noindex', {});
+  let ni = 0;
+  for (const [p, ins] of Object.entries(state.index || {})) {
+    if (ni >= 25 || noindex[p] || ins.ok || !isLive(p) || pages[p]) continue;
+    if (!G.noindexTypes.some(t => p.startsWith(t))) continue;
+    if (daysSince(state.seen[p] || today()) < 60 || (crawl[p] || 0) < 2) continue;
+    noindex[p] = { date: today(), reason: `gecrawld ${crawl[p]}x, niet geïndexeerd (${ins.coverage}), geen vertoningen` }; ni++;
+  }
+  if (ni) { files[site.files.noindex] = JSON.stringify(noindex, null, 1) + '\n'; out.push(`${ni} dunne pagina('s) op noindex gezet (gecrawld maar na 60 dagen niet geïndexeerd)`); }
+  state.indexDiag = { date: today(), crawlTotal, types: T };
+
   const notIdx = Object.entries(state.index || {}).filter(([p, r]) => !r.ok && isLive(p)).length;
   const md = [
     `Sitemap: **${live.size}** URL's · nieuw in de laatste ${G.freshDays} dagen (zonder nieuws): **${fresh.length}** op de homepage · bekend als niet geïndexeerd: **${notIdx}**.`,
     out.length ? `**Acties vandaag:**\n${out.map(o => `- ${o}`).join('\n')}` : '**Acties vandaag:** geen.',
+    `**Indexatie per paginatype** (Googlebot-bezoeken laatste 35 dagen: ${crawlTotal}${crawlTotal ? '' : ', meting loopt sinds 26 dec'}):\n\n| Type | Pagina's | Met vertoningen | Gecrawld | Geïnspecteerd, niet geïndexeerd |\n|---|---|---|---|---|\n${Object.entries(T).sort((a, b) => b[1].pages - a[1].pages).map(([t, x]) => `| ${t} | ${x.pages} | ${x.impr} (${Math.round(100 * x.impr / x.pages)}%) | ${x.crawled} | ${x.notIdx}/${x.inspected} |`).join('\n')}`,
     `**Zoekopdrachten met meerdere eigen pagina's:** ${conflicts.length}${listed.length ? '\n' + listed.slice(0, 10).map(l => `- ${l}`).join('\n') : ''}`,
   ].join('\n\n');
   return { reportTitle: title, report: md, files, forceCommit: true, summary: `${out.length} acties` };

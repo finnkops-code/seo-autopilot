@@ -15,12 +15,14 @@ on:
     - cron: "13 9 * * 3"     # outreach: woensdag 09:13 UTC (prospects + persoonlijke mails in de wachtrij)
     - cron: "41 7 * * 1"     # weekly: maandag 07:41 UTC (weekoverzicht als issue)
     - cron: "37 8 * * *"     # refresh: dagelijks 08:37 UTC (content gap + refresh van bestaande pagina's)
+    - cron: "53 3 * * *"     # monitor: dagelijks 03:53 UTC (schema, Core Web Vitals, rankings, widget-adoptie)
+    - cron: "47 5 * * *"     # trends: dagelijks 05:47 UTC (Google Trends + nieuwsgaten → seo/news-desk.md)
   workflow_dispatch:
     inputs:
       job:
         description: "Job"
         type: choice
-        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach]
+        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends]
         default: pulse
       dry_run:
         description: "Proefdraai (niets wegschrijven)"
@@ -52,6 +54,8 @@ jobs:
             "23 11 * * *") echo "job=growth" >> "$GITHUB_OUTPUT" ;;
             "41 7 * * 1") echo "job=weekly" >> "$GITHUB_OUTPUT" ;;
             "13 9 * * 3") echo "job=outreach" >> "$GITHUB_OUTPUT" ;;
+            "53 3 * * *") echo "job=monitor" >> "$GITHUB_OUTPUT" ;;
+            "47 5 * * *") echo "job=trends" >> "$GITHUB_OUTPUT" ;;
             "") echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT" ;;
             *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;
           esac
@@ -61,6 +65,8 @@ jobs:
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+          CF_ACCOUNT_ID: b260d75c375bf09e7278ac02db844340
+          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
           SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
