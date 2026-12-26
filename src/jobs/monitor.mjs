@@ -6,6 +6,16 @@
 import { get } from '../lib/http.mjs';
 import { gsc, hasGoogle } from '../lib/google.mjs';
 import { sitemapLocs } from '../lib/html.mjs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+// Reserve zonder sleutel of quotum: Lighthouse zelf draaien in de GitHub-runner (Chrome staat er standaard op)
+function lighthouse(url) {
+  try {
+    execFileSync('npx', ['-y', 'lighthouse@12', url, '--output=json', '--output-path=/tmp/lh.json', '--only-categories=performance', '--form-factor=mobile', '--quiet', '--chrome-flags=--headless=new --no-sandbox'], { timeout: 180000, stdio: 'ignore' });
+    return JSON.parse(readFileSync('/tmp/lh.json', 'utf8'));
+  } catch { return null; }
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const REQUIRED = {
@@ -64,13 +74,15 @@ export default async function monitor({ site, state }) {
 
   // 2. Core Web Vitals (PageSpeed Insights, mobiel). Zonder sleutel is het quotum klein: max. 4 types per dag, roterend.
   const psi = (M.psi ||= {});
-  const order = sample.slice().sort((a, b) => (psi[a[0]]?.date || '').localeCompare(psi[b[0]]?.date || '')).slice(0, 4);
+  const order = sample.slice().sort((a, b) => (psi[a[0]]?.score != null) - (psi[b[0]]?.score != null) || (psi[a[0]]?.date || '').localeCompare(psi[b[0]]?.date || '')).slice(0, 4);
   for (const [name, p] of order) {
     const key = process.env.PSI_API_KEY ? `&key=${process.env.PSI_API_KEY}` : '';
     const r = await get(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(site.url + p)}&strategy=mobile&category=performance${key}`, { timeout: 90000 }).catch(() => null);
-    if (!r?.ok) { psi[name] = { ...(psi[name] || {}), error: r?.status || 'timeout', date: today() }; continue; }
-    const j = JSON.parse(r.body); const a = j.lighthouseResult?.audits || {}; const f = j.loadingExperience?.metrics || {};
-    psi[name] = { date: today(), path: p, score: Math.round((j.lighthouseResult?.categories?.performance?.score || 0) * 100),
+    let j = r?.ok ? JSON.parse(r.body) : null;
+    if (!j) { const lh = lighthouse(site.url + p); if (lh) j = { lighthouseResult: lh, source: 'lighthouse' }; }
+    if (!j) { psi[name] = { ...(psi[name] || {}), error: r?.status || 'timeout', date: today() }; continue; }
+    const a = j.lighthouseResult?.audits || {}; const f = j.loadingExperience?.metrics || {};
+    psi[name] = { date: today(), path: p, src: j.source || 'psi', score: Math.round((j.lighthouseResult?.categories?.performance?.score || 0) * 100),
       lcp: Math.round(a['largest-contentful-paint']?.numericValue || 0), cls: +(a['cumulative-layout-shift']?.numericValue || 0).toFixed(3),
       tbt: Math.round(a['total-blocking-time']?.numericValue || 0),
       field: f.LARGEST_CONTENTFUL_PAINT_MS ? { lcp: f.LARGEST_CONTENTFUL_PAINT_MS.percentile, inp: f.INTERACTION_TO_NEXT_PAINT?.percentile, cls: (f.CUMULATIVE_LAYOUT_SHIFT_SCORE?.percentile || 0) / 100 } : null };

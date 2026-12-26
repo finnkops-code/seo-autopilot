@@ -26,9 +26,10 @@ export default async function trends({ site, state }) {
   const nameIn = t => names.filter(n => t.toLowerCase().includes(n.toLowerCase()));
 
   // 1. Google Trends
-  const hits = [];
+  const hits = []; const trendStatus = [];
   for (const geo of GEOS) {
-    const r = await get(`https://trends.google.com/trending/rss?geo=${geo}`, { redirect: 'follow' }).catch(() => null);
+    const r = await get(`https://trends.google.com/trending/rss?geo=${geo}`, { redirect: 'follow' }).catch(e => ({ status: e.message.slice(0, 40) }));
+    trendStatus.push(`${geo}:${r?.ok ? (String(r.body).match(/<item>/gi) || []).length : r?.status}`);
     if (!r?.ok) continue;
     for (const item of String(r.body).split(/<item>/i).slice(1)) {
       const q = tag(item, 'title')[0] || '';
@@ -51,9 +52,21 @@ export default async function trends({ site, state }) {
   const ourText = ours?.ok ? tag(ours.body, 'news:title').join(' ').toLowerCase() : '';
   const since = Date.now() - 36 * 3600e3;
   const gaps = []; const reached = [];
+  // News-sitemap per bron zoeken: eerst robots.txt (adres verandert soms), anders het standaardadres
+  const findMap = async url => {
+    const origin = new URL(url).origin;
+    const rb = await get(origin + '/robots.txt', { redirect: 'follow', timeout: 15000 }).catch(() => null);
+    const listed = rb?.ok ? [...String(rb.body).matchAll(/^sitemap:\s*(\S+)/gim)].map(m => m[1]) : [];
+    for (const u of [...listed.filter(u => /news/i.test(u)), url]) {
+      const r = await get(u, { redirect: 'follow', timeout: 20000 }).catch(() => null);
+      if (r?.ok && /<url>/i.test(r.body)) return r;
+      if (r?.ok && /<sitemap>/i.test(r.body)) { const child = tag(r.body, 'loc')[0]; const c = child && await get(child, { redirect: 'follow', timeout: 20000 }).catch(() => null); if (c?.ok) return c; }
+    }
+    return null;
+  };
   for (const [name, url] of NEWS_MAPS) {
-    const r = await get(url, { redirect: 'follow', timeout: 20000 }).catch(() => null);
-    if (!r?.ok) continue;
+    const r = await findMap(url);
+    if (!r) continue;
     reached.push(name);
     for (const u of String(r.body).split(/<url>/i).slice(1)) {
       const t = tag(u, 'news:title')[0]; const d = tag(u, 'news:publication_date')[0]; const loc = tag(u, 'loc')[0];
@@ -81,6 +94,6 @@ export default async function trends({ site, state }) {
 
   const alerts = fresh.length ? [{ title: `Golftrend ${today()}: ${fresh.slice(0, 3).map(h => h.q).join(', ')}`,
     body: `Trending in Google:\n\n${fresh.map(h => `- **${h.q}** (${h.geo}${h.traffic ? `, ${h.traffic}` : ''})${h.news[0] ? `: ${h.news[0]}` : ''}${h.url ? ` (${h.url})` : ''}`).join('\n')}\n\nSnel een artikel hierover vergroot de kans op Top Stories. Volledig overzicht: seo/news-desk.md in wgn-site.` }] : [];
-  const report = `${hits.length} golftrend(s) (${fresh.length} nieuw), ${ranked.length} speler(s) in het nieuws die wij nog niet hebben. Overzicht: seo/news-desk.md.${reached.length < NEWS_MAPS.length ? ` News-sitemaps niet bereikbaar: ${NEWS_MAPS.filter(([n]) => !reached.includes(n)).map(([n]) => n).join(', ')}.` : ''}`;
+  const report = `Trends-feeds (items per land): ${trendStatus.join(', ')}. ${hits.length} golftrend(s) (${fresh.length} nieuw), ${ranked.length} speler(s) in het nieuws die wij nog niet hebben. Overzicht: seo/news-desk.md.${reached.length < NEWS_MAPS.length ? ` News-sitemaps niet bereikbaar: ${NEWS_MAPS.filter(([n]) => !reached.includes(n)).map(([n]) => n).join(', ')}.` : ''}`;
   return { reportTitle: title, report, files: { [site.files.newsDesk]: md }, alerts, forceCommit: true, summary: `${hits.length} trends, ${ranked.length} gaten` };
 }
