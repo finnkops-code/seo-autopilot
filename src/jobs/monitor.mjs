@@ -85,13 +85,16 @@ export default async function monitor({ site, state }) {
     psi[name] = { date: today(), path: p, src: j.source || 'psi', score: Math.round((j.lighthouseResult?.categories?.performance?.score || 0) * 100),
       lcp: Math.round(a['largest-contentful-paint']?.numericValue || 0), cls: +(a['cumulative-layout-shift']?.numericValue || 0).toFixed(3),
       tbt: Math.round(a['total-blocking-time']?.numericValue || 0),
+      lcpEl: (a['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.snippet || '').slice(0, 140),
+      fixes: Object.values(a).filter(x => x.details?.type === 'opportunity' && (x.details.overallSavingsMs || 0) >= 300).sort((x, y) => y.details.overallSavingsMs - x.details.overallSavingsMs).slice(0, 3).map(x => `${x.title} (−${Math.round(x.details.overallSavingsMs)} ms)`),
       field: f.LARGEST_CONTENTFUL_PAINT_MS ? { lcp: f.LARGEST_CONTENTFUL_PAINT_MS.percentile, inp: f.INTERACTION_TO_NEXT_PAINT?.percentile, cls: (f.CUMULATIVE_LAYOUT_SHIFT_SCORE?.percentile || 0) / 100 } : null };
     const x = psi[name];
     const poor = x.lcp > 4000 || x.cls > 0.25 || (x.field && (x.field.lcp > 4000 || x.field.inp > 500 || x.field.cls > 0.25));
     if (poor && !(M.cwvPoor || []).includes(name)) alerts.push({ title: `Core Web Vitals slecht: ${name}`, body: `${site.url}${p} (mobiel): score ${x.score}, LCP ${x.lcp} ms, CLS ${x.cls}, TBT ${x.tbt} ms${x.field ? `; echte bezoekers: LCP ${x.field.lcp} ms, INP ${x.field.inp} ms, CLS ${x.field.cls}` : ''}.` });
     M.cwvPoor = [...new Set([...(M.cwvPoor || []).filter(n => n !== name), ...(poor ? [name] : [])])];
   }
-  lines.push(`**Core Web Vitals** (mobiel, lab${Object.values(psi).some(x => x.field) ? ' + echte bezoekers' : ''}):\n\n| Type | Score | LCP | CLS | TBT | Gemeten |\n|---|---|---|---|---|---|\n${Object.entries(psi).map(([n, x]) => x.error && !x.score ? `| ${n} | fout ${x.error} | | | | ${x.date} |` : `| ${n} | ${x.score} | ${x.lcp} ms | ${x.cls} | ${x.tbt} ms | ${x.date} |`).join('\n')}`);
+  const diag = Object.entries(psi).filter(([, x]) => x.lcp > 2500 && (x.lcpEl || x.fixes?.length)).map(([n, x]) => `- ${n}: LCP-element \`${x.lcpEl || '?'}\`${x.fixes?.length ? `; winst: ${x.fixes.join(', ')}` : ''}`);
+  lines.push(`**Core Web Vitals** (mobiel, lab${Object.values(psi).some(x => x.field) ? ' + echte bezoekers' : ''}):\n\n| Type | Score | LCP | CLS | TBT | Gemeten |\n|---|---|---|---|---|---|\n${Object.entries(psi).map(([n, x]) => x.error && !x.score ? `| ${n} | fout ${x.error} | | | | ${x.date} |` : `| ${n} | ${x.score} | ${x.lcp} ms | ${x.cls} | ${x.tbt} ms | ${x.date} |`).join('\n')}${diag.length ? `\n\nWaar de tijd zit:\n${diag.join('\n')}` : ''}`);
 
   // 3. Rankings
   if (hasGoogle()) {
