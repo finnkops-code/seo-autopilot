@@ -139,6 +139,17 @@ export default async function growth({ site, state }) {
   }
   if (ni) { files[site.files.noindex] = JSON.stringify(noindex, null, 1) + '\n'; out.push(`${ni} dunne pagina('s) op noindex gezet (gecrawld maar na 60 dagen niet geïndexeerd)`); }
   state.indexDiag = { date: today(), crawlTotal, types: T };
+  // Verouderde noindex: Google zag ooit noindex (bv. previewperiode), maar de pagina staat nu indexeerbaar in de sitemap.
+  // Verse lastmod in de sitemap (recrawl.json) + de indexatie-boost hierboven laten Google terugkomen. Na 30 dagen opnieuw.
+  const recrawl = await loadJsonFile(site, 'recrawl', {});
+  let rc = 0;
+  for (const [p, ins] of Object.entries(state.index || {})) {
+    if (!/noindex/i.test(ins.coverage || '') || !isLive(p) || noindex[p]) continue;
+    if (recrawl[p] && daysSince(recrawl[p]) < 30) continue;
+    recrawl[p] = new Date().toISOString(); rc++;
+  }
+  for (const p of Object.keys(recrawl)) if (state.index?.[p]?.ok) delete recrawl[p];
+  if (rc) { files[site.files.recrawl] = JSON.stringify(recrawl, null, 1) + '\n'; out.push(`${rc} pagina('s) met verouderde noindex bij Google: verse lastmod in de sitemap`); }
 
   const notIdx = Object.entries(state.index || {}).filter(([p, r]) => !r.ok && isLive(p)).length;
   const md = [

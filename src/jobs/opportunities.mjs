@@ -118,7 +118,7 @@ Return JSON: {"title": "...", "description": "..."}`);
     try {
       const r = await inspect(site.gscProperty, site.url + p);
       // Bewaren voor de job growth (indexatie-boost)
-      (state.index ||= {})[p] = { date: today(), ok: r.verdict === 'PASS', coverage: r.coverage || r.verdict };
+      (state.index ||= {})[p] = { date: today(), ok: r.verdict === 'PASS', coverage: r.coverage || r.verdict, ...(r.lastCrawl ? { crawl: r.lastCrawl.slice(0, 10) } : {}) };
       if (r.verdict !== 'PASS') notIndexed.push(`${p} (${r.coverage || r.verdict})`);
     }
     catch (e) { if (!notIndexed.error) notIndexed.error = e.message.slice(0, 120); }

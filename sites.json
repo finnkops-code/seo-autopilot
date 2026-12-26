@@ -18,7 +18,8 @@
       "fresh": "src/data/seo/fresh.json",
       "outreachQueue": "seo/outreach-queue.json",
       "noindex": "src/data/seo/noindex.json",
-      "newsDesk": "seo/news-desk.md"
+      "newsDesk": "seo/news-desk.md",
+      "recrawl": "src/data/seo/recrawl.json"
     },
     "brand": "World Golf News",
     "language": "en",
