@@ -25,8 +25,10 @@
     "brand": "World Golf News",
     "language": "en",
     "topic": "professional golf news, golf rules, golf courses and golf equipment",
+    "adsenseReady": { "articles": 40, "minWords": 350, "activeDays28": 20, "sessions28": 1000 },
     "autoContent": {
-      "enabled": true,
+      "enabled": false,
+      "pausedReason": "27-12-2026: gepauzeerd tot AdSense-goedkeuring; eerst diepere nieuwsartikelen, geen nieuwe AI-gidsen",
       "hub": "/golf-rules/",
       "maxPerDay": 3,
       "maxPublishedPerDay": 2

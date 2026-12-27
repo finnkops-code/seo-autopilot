@@ -10,6 +10,7 @@ import { json, hasLLM } from '../lib/llm.mjs';
 import { loadJsonFile } from '../lib/state.mjs';
 import { get, pool } from '../lib/http.mjs';
 import { decode } from '../lib/html.mjs';
+import { adsenseReadiness } from '../lib/adsense.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysSince = d => (Date.now() - new Date(d).getTime()) / 864e5;
@@ -129,18 +130,20 @@ Addition:\n${JSON.stringify(ext)}`, { temperature: 0, fullTries: 3 });
     out.push(`${c.decay ? 'Refresh' : 'Content gap'} ${c.path}: ${ext.sections.length} secties + ${(ext.faq || []).length} FAQ voor ${qs.slice(0, 4).join(', ')}${qs.length > 4 ? ' …' : ''}`);
   }
 
-  // AdSense-gereedheid: herindienen pas bij duidelijke interesse van gebruikers (afwijzing 17-12-2026, 'content van weinig waarde')
+  // AdSense-gereedheid (afgewezen 17-12 en 26-12-2026, 'content van weinig waarde'). Eigen vuistregels op basis van wat Google
+  // noemt (waarde, onderhoud, interesse van gebruikers); Google publiceert zelf geen drempels.
   const clicks28 = Object.values(pages).reduce((a, p) => a + p.clicks, 0);
-  const ADS = site.adsenseReadyClicks28 || 1000;
+  const ads = await adsenseReadiness(site, state);
   const alerts = [];
-  if (clicks28 >= ADS && !state.adsenseReadyAlerted) {
-    state.adsenseReadyAlerted = today();
-    alerts.push({ title: 'AdSense: klaar om opnieuw in te dienen', body: `Organische klikken (28 dagen): **${clicks28}** (drempel ${ADS}). Vraag in AdSense een nieuwe beoordeling aan.` });
+  if (ads.ready && !state.adsenseReadyAlertedV2) {
+    state.adsenseReadyAlertedV2 = today();
+    alerts.push({ title: 'AdSense: klaar om opnieuw in te dienen', body: `${ads.md}\n\nVraag in AdSense een nieuwe beoordeling aan.` });
   }
   if (done || out.some(o => /teruggedraaid/.test(o))) files[site.files.extras] = JSON.stringify(extras, null, 1) + '\n';
   const running = Object.entries(state.refresh).filter(([, e]) => e.status === 'running');
   const md = [
-    `AdSense-gereedheid: **${clicks28}** organische klikken in 28 dagen (drempel om opnieuw in te dienen: ${ADS}).`,
+    `Organische klikken in 28 dagen: **${clicks28}**.`,
+    ads.md,
     `Kandidaten: **${cands.length}** pagina's met zoekopdrachten die ze niet goed beantwoorden of met dalend verkeer.`,
     out.length ? `**Acties vandaag:**\n${out.map(o => `- ${o}`).join('\n')}` : '**Acties vandaag:** geen.',
     `**Lopende uitbreidingen:** ${running.length}${running.length ? '\n' + running.slice(0, 15).map(([p, e]) => `- ${p} sinds ${e.date} (${e.reason}): ${e.queries.slice(0, 3).join(', ')}`).join('\n') : ''}`,

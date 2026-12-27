@@ -1,6 +1,7 @@
 // Maandag: één overzicht per week als GitHub-issue (GitHub mailt Finn), zonder tokens.
 // Search Console 7 dagen vs. de 7 dagen ervoor, stijgers en dalers, AI-zoekverkeer (ChatGPT, Perplexity, Gemini,
 // Copilot, Claude) uit GA4, wat de autopilot deed (tests, uitbreidingen, nieuwe pagina's, links) en de AdSense-drempel.
+import { adsenseReadiness } from '../lib/adsense.mjs';
 import { discoverCheck } from '../lib/discover.mjs';
 import { gsc, ga4, hasGoogle } from '../lib/google.mjs';
 import { get } from '../lib/http.mjs';
@@ -73,7 +74,7 @@ export default async function weekly({ site, state }) {
     `## Google Discover & News`,
     state.discover?.checked ? (disc.length ? `Van de ${state.discover.checked} nieuwste artikelen missen er ${disc.length} iets:\n${disc.map(d => `- ${d}`).join('\n')}` : `Alle ${state.discover.checked} nieuwste artikelen voldoen (grote afbeelding, max-image-preview:large, NewsArticle, auteur, dateModified).`) : disc.join('; '),
     `## AdSense`,
-    `Organische klikken laatste 28 dagen: **${clicks28}** van de 1.000 die nodig zijn om opnieuw in te dienen.`,
+    `Organische klikken laatste 28 dagen: **${clicks28}**.\n\n${(await adsenseReadiness(site, state)).md}`,
     `\nVolledig rapport: seo/REPORT.md in ${site.repo.split('/')[1]}.`,
   ].join('\n\n');
   const md = `Weekoverzicht verstuurd als issue. Klikken ${S.c} (${pct(S.c, P.c)}), vertoningen ${S.i} (${pct(S.i, P.i)}), AI-sessies ${aiSessions}.`;

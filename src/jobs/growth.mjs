@@ -33,7 +33,7 @@ export default async function growth({ site, state }) {
   for (const p of live) if (!state.seen[p]) { state.seen[p] = firstRun ? '2026-12-16' : today(); added++; }
   for (const p of Object.keys(state.seen)) if (!live.has(p)) delete state.seen[p];
   const fresh = Object.entries(state.seen)
-    .filter(([p, d]) => daysSince(d) <= G.freshDays && !p.startsWith('/news/') && p.split('/').filter(Boolean).length >= 2 && titles[p]?.h)
+    .filter(([p, d]) => daysSince(d) <= G.freshDays && !/^\/(news|about)\//.test(p) && p.split('/').filter(Boolean).length >= 2 && titles[p]?.h)
     .sort((a, b) => b[1].localeCompare(a[1]) || a[0].localeCompare(b[0]))
     .slice(0, G.freshMax).map(([p, d]) => ({ path: p, title: titles[p].h, date: d }));
   files[site.files.fresh] = JSON.stringify(fresh, null, 1) + '\n';
