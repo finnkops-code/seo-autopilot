@@ -25,6 +25,7 @@
     "brand": "World Golf News",
     "language": "en",
     "topic": "professional golf news, golf rules, golf courses and golf equipment",
+    "newsSilenceHours": 18,
     "adsenseReady": { "articles": 40, "minWords": 350, "activeDays28": 20, "sessions28": 1000 },
     "autoContent": {
       "enabled": false,

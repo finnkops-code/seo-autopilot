@@ -2,6 +2,7 @@
 // worden direct een GitHub-issue in de site-repo (= e-mail naar Finn). Geen commit, dus geen extra builds.
 import { get, pool } from '../lib/http.mjs';
 import { analyse, sitemapLocs } from '../lib/html.mjs';
+import { newsSilence, SILENCE_TITLE } from '../lib/silence.mjs';
 
 const TITLE = 'SEO autopilot: kritieke fout op de site';
 
@@ -50,6 +51,9 @@ export default async function pulse({ site }) {
   const ads = await get(site.url + '/ads.txt');
   if (ads.status !== 200 || !/pub-\d+/.test(ads.body)) warn.push('ads.txt ontbreekt of bevat geen publisher-ID');
 
+  const news = await newsSilence(site);
+  if (news?.silent) warn.push(`Nieuwsstilte: ${news.line}`);
+
   const md = [
     crit.length ? `**Kritiek:**\n${crit.map(c => `- ${c}`).join('\n')}` : '**Kritiek:** niets gevonden.',
     warn.length ? `**Waarschuwingen:**\n${warn.slice(0, 20).map(c => `- ${c}`).join('\n')}` : '**Waarschuwingen:** geen.',
@@ -58,7 +62,8 @@ export default async function pulse({ site }) {
 
   return {
     reportTitle: 'Pulse (elk uur)', report: md, state: false,
-    alerts: crit.length ? [{ title: TITLE, body: `Gevonden bij de controle van ${new Date().toISOString().slice(0, 16)} UTC:\n\n${crit.map(c => `- ${c}`).join('\n')}` }] : [],
-    closeAlerts: crit.length ? [] : [{ title: TITLE, body: 'Bij de laatste controle is alles weer in orde. Issue automatisch gesloten.' }],
+    alerts: [...(news?.notify ? [{ title: SILENCE_TITLE, body: news.body }] : []), ...(crit.length ? [{ title: TITLE, body: `Gevonden bij de controle van ${new Date().toISOString().slice(0, 16)} UTC:\n\n${crit.map(c => `- ${c}`).join('\n')}` }] : [])],
+    closeAlerts: [...(crit.length ? [] : [{ title: TITLE, body: 'Bij de laatste controle is alles weer in orde. Issue automatisch gesloten.' }]),
+      ...(news && !news.silent ? [{ title: SILENCE_TITLE, body: 'Er is weer een nieuw artikel verschenen. Issue automatisch gesloten.' }] : [])],
   };
 }
