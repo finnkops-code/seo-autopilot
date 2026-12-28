@@ -68,9 +68,11 @@ export default async function audit({ site, state }) {
   // Veilige fixes
   const overrides = await loadJsonFile(site, 'overrides', {});
   const links = await loadJsonFile(site, 'links', {});
+  // Paginatypes met een titeltest (job titles): een losse titel op één pagina zou die uit de test halen, vooral in groep A
+  const tested = Object.values((site.files.titleTests && (await loadJsonFile(site, 'titleTests', null))?.types) || {}).map(t => new RegExp(t.match));
   const files = {}; const done = [];
   const fixable = issues.filter(i => ['Geen title', 'Title te lang', 'Dubbele title', 'Geen meta description'].includes(i.type))
-    .map(i => i.url).filter((u, k, a) => a.indexOf(u) === k).filter(u => !overrides[pathOf(u)]).slice(0, 10);
+    .map(i => i.url).filter((u, k, a) => a.indexOf(u) === k).filter(u => !overrides[pathOf(u)] && !tested.some(re => re.test(pathOf(u)))).slice(0, 10);
   if (fixable.length && hasLLM()) {
     for (const u of fixable) {
       const p = pages[u];

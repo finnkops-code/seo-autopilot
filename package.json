@@ -10,6 +10,6 @@
     "audit": "node src/run.mjs audit",
     "opportunities": "node src/run.mjs opportunities",
     "ga4": "node src/run.mjs ga4",
-    "test": "node test/html.test.mjs"
+    "test": "node test/html.test.mjs && node test/titletest.test.mjs"
   }
 }

@@ -28,12 +28,12 @@ const auth = async () => ({ Authorization: `Bearer ${await token()}` });
 const day = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
 // Search Console: rijen met keys, clicks, impressions, ctr, position. Data loopt ~2 dagen achter.
-export async function gsc(site, { dimensions = ['page'], days = 28, endOffset = 2, rowLimit = 25000, filters } = {}) {
+export async function gsc(site, { dimensions = ['page'], days = 28, endOffset = 2, rowLimit = 25000, filters, startDate, endDate } = {}) {
   const rows = []; let startRow = 0;
   for (;;) {
     const j = await api(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`, {
       method: 'POST', headers: await auth(),
-      body: { startDate: day(days + endOffset), endDate: day(endOffset), dimensions, rowLimit: Math.min(rowLimit, 25000), startRow, dataState: 'final',
+      body: { startDate: startDate || day(days + endOffset), endDate: endDate || day(endOffset), dimensions, rowLimit: Math.min(rowLimit, 25000), startRow, dataState: 'final',
         ...(filters ? { dimensionFilterGroups: [{ filters }] } : {}) },
     });
     rows.push(...(j.rows || []));

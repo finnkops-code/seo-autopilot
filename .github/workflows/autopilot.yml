@@ -16,13 +16,14 @@ on:
     - cron: "41 7 * * 1"     # weekly: maandag 07:41 UTC (weekoverzicht als issue)
     - cron: "37 8 * * *"     # refresh: dagelijks 08:37 UTC (content gap + refresh van bestaande pagina's)
     - cron: "53 3 * * *"     # monitor: dagelijks 03:53 UTC (schema, Core Web Vitals, rankings, widget-adoptie)
+    - cron: "29 9 * * *"     # titles: dagelijks 09:29 UTC (A/B-tests op titles per paginatype)
     - cron: "47 5 * * *"     # trends: dagelijks 05:47 UTC (Google Trends + nieuwsgaten → seo/news-desk.md)
   workflow_dispatch:
     inputs:
       job:
         description: "Job"
         type: choice
-        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends]
+        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends, titles]
         default: pulse
       site:
         description: "Site"
@@ -66,6 +67,7 @@ jobs:
             "41 7 * * 1") echo "job=weekly" >> "$GITHUB_OUTPUT" ;;
             "13 9 * * 3") echo "job=outreach" >> "$GITHUB_OUTPUT" ;;
             "53 3 * * *") echo "job=monitor" >> "$GITHUB_OUTPUT" ;;
+            "29 9 * * *") echo "job=titles" >> "$GITHUB_OUTPUT" ;;
             "47 5 * * *") echo "job=trends" >> "$GITHUB_OUTPUT" ;;
             "") echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT" ;;
             *) echo "job=pulse" >> "$GITHUB_OUTPUT" ;;

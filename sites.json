@@ -135,7 +135,9 @@
       "outreachQueue": "seo/outreach-queue.json",
       "noindex": "src/data/seo/noindex.json",
       "newsDesk": "seo/news-desk.md",
-      "recrawl": "src/data/seo/recrawl.json"
+      "recrawl": "src/data/seo/recrawl.json",
+      "titleTests": "src/data/seo/title-tests.json",
+      "titleReport": "seo/TITELTESTS.md"
     },
     "brand": "World Football News",
     "language": "en",
@@ -148,7 +150,7 @@
     },
     "limits": {
       "titleTestsPerDay": 8,
-      "titleTestDays": 28,
+      "titleTestDays": 42,
       "linksPerDay": 25,
       "linksPerSource": 6,
       "crawlMax": 3000,

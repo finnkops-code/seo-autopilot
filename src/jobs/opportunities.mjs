@@ -24,6 +24,10 @@ export default async function opportunities({ site, state }) {
   const overrides = await loadJsonFile(site, 'overrides', {});
   const links = await loadJsonFile(site, 'links', {});
   const pathOf = u => new URL(u).pathname;
+  // Site met titeltests per paginatype (job titles): die types en nieuwsartikelen (te kort in trek) hier overslaan, en een losse
+  // titel alleen houden als hij aantoonbaar beter is
+  const strict = !!site.files.titleTests;
+  const tested = strict ? [/^\/news\//, ...Object.values((await loadJsonFile(site, 'titleTests', null))?.types || {}).map(t => new RegExp(t.match))] : [];
 
   const rows = await gsc(site.gscProperty, { dimensions: ['page', 'query'], days: 28, rowLimit: 50000 });
   const pagesAgg = {};
@@ -40,6 +44,14 @@ export default async function opportunities({ site, state }) {
   for (const [path, ex] of Object.entries(state.experiments)) {
     if (ex.status !== 'running' || daysSince(ex.start) < L.titleTestDays) continue;
     const now = pagesAgg[path];
+    if (strict) {
+      const v = proof(ex.baseline, now);
+      if (v === 'unknown' && daysSince(ex.start) < 120) continue; // nog niet te zeggen: morgen weer kijken
+      ex.end = today(); ex.result = { ctr: now?.ctr ?? 0, position: now?.position ?? null, impressions: now?.impressions ?? 0 };
+      if (v === 'better') { ex.status = 'kept'; overrides[path] = { ...overrides[path], source: 'ctr-test-kept' }; out.push(`Test ${path}: aantoonbaar meer klikken, nieuwe title blijft`); }
+      else { ex.status = 'reverted'; if (ex.previous) overrides[path] = ex.previous; else delete overrides[path]; out.push(`Test ${path}: ${v === 'worse' ? 'minder klikken' : 'geen bewezen winst'}, oude title terug`); }
+      continue;
+    }
     ex.end = today();
     if (!now || now.impressions < 50) { ex.status = 'inconclusive'; out.push(`Test ${path}: te weinig vertoningen, override blijft staan`); continue; }
     // CTR vergelijken met wat bij de nieuwe positie verwacht mag worden (corrigeert voor rankingverschuivingen)
@@ -54,6 +66,7 @@ export default async function opportunities({ site, state }) {
   // 2. Lage CTR → nieuwe title/description
   const candidates = Object.entries(pagesAgg)
     .filter(([path, p]) => p.impressions >= 50 && p.position <= 12 && p.ctr < expected(p.position) * 0.6)
+    .filter(([path]) => !tested.some(re => re.test(path)))
     .filter(([path]) => !state.experiments[path] || daysSince(state.experiments[path].start) > 60)
     .sort((a, b) => b[1].impressions - a[1].impressions).slice(0, L.titleTestsPerDay);
   if (hasLLM()) for (const [path, p] of candidates) {
@@ -138,6 +151,15 @@ Return JSON: {"title": "...", "description": "..."}`);
     `**Top-pagina's:**\n| Pagina | Klikken | Vertoningen | Positie |\n|---|---|---|---|\n${top.map(([p, v]) => `| ${p} | ${v.clicks} | ${v.impressions} | ${v.position.toFixed(1)} |`).join('\n')}`,
   ].join('\n\n');
   return { reportTitle: 'Kansen uit Search Console (dagelijks)', report: md, files, forceCommit: true, summary: `${out.length} acties` };
+}
+
+// Klikken tegenover wat bij de positie hoort, voor en na. 'better' of 'worse' alleen bij 95% zekerheid (Poisson, eenzijdig).
+export function proof(before, now) {
+  if (!now || !before) return 'unknown';
+  const e0 = before.impressions * expected(before.position), e1 = now.impressions * expected(now.position);
+  if (now.clicks + before.clicks < 20 || !e0 || !e1) return 'unknown';
+  const z = Math.log(((now.clicks + .5) / e1) / ((before.clicks + .5) / e0)) / Math.sqrt(1 / (now.clicks + .5) + 1 / (before.clicks + .5));
+  return z > 1.645 ? 'better' : z < -1.645 ? 'worse' : 'unknown';
 }
 
 const pct = x => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
