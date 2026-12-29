@@ -24,7 +24,7 @@ on:
       job:
         description: "Job"
         type: choice
-        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends, titles, expert]
+        options: [pulse, audit, opportunities, ga4, refresh, growth, weekly, outreach, monitor, trends, titles, expert, diag]
         default: pulse
       site:
         description: "Site"
