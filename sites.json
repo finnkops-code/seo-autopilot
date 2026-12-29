@@ -91,18 +91,18 @@
       ]
     },
     "refresh": {
-      "perDay": 3,
+      "perDay": 0,
       "minQueryImpr": 5,
       "cooldownDays": 45,
       "evalDays": 28
     },
     "growth": {
       "freshDays": 14,
-      "freshMax": 24,
+      "freshMax": 0,
       "boostAfterDays": 21,
-      "boostPerDay": 10,
+      "boostPerDay": 0,
       "boostEveryDays": 30,
-      "cannibPerDay": 10,
+      "cannibPerDay": 0,
       "minQueryImpr": 20,
       "noindexTypes": [
         "/players/",

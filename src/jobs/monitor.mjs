@@ -110,6 +110,18 @@ export default async function monitor({ site, state }) {
     M.drops = drops.map(d => d.q);
   }
 
+  // 3b. Instorting: laatste 2 volledige dagen tegenover de mediaan van de 7 dagen ervoor (één melding per instorting)
+  if (hasGoogle()) {
+    const d = (await gsc(site.gscProperty, { dimensions: ['date'], days: 10 })).sort((a, b) => a.date.localeCompare(b.date));
+    const last = d.slice(-2), base = d.slice(-9, -2).map(r => r.impressions).sort((a, b) => a - b), med = base[Math.floor(base.length / 2)] || 0;
+    const down = last.length === 2 && med >= 200 && last.every(r => r.impressions < med * 0.4);
+    if (down && !M.crash) alerts.push({ title: `Vertoningen ingestort (${last[0].date})`, body: `Mediaan week ervoor: ${med} per dag. Nu: ${last.map(r => `${r.date}: ${r.impressions}`).join(', ')}.\n\nControleer Search Console → Handmatige acties en de Google Search Status Dashboard. Job \`diag\` zet alle dagcijfers in seo/diag.json.` });
+    // Pas weer 'hersteld' als de laatste twee dagen boven 60% van het niveau van vóór de instorting liggen
+    if (down && !M.crash) M.crash = { date: last[0].date, base: med };
+    else if (M.crash && last.every(r => r.impressions > M.crash.base * 0.6)) { alerts.push({ title: `Vertoningen hersteld (${last[1].date})`, body: `Weer ${last[1].impressions} per dag; vóór de instorting van ${M.crash.date} was dat ${M.crash.base}.` }); M.crash = null; }
+    if (M.crash) lines.push(`**Zichtbaarheid**: ingestort sinds ${M.crash.date} (was ${M.crash.base} vertoningen per dag, nu ${last.at(-1)?.impressions}).`);
+  }
+
   // 4. Widget-adoptie
   const r = await get(site.url + '/_seo/embeds.json?days=35').catch(() => null);
   const hosts = {};
