@@ -143,7 +143,8 @@
     "language": "en",
     "topic": "football (soccer) worldwide: news, live scores, league tables, fixtures, clubs, the Laws of the Game and how competitions work",
     "autoContent": {
-      "enabled": true,
+      "enabled": false,
+      "pausedReason": "29-12-2026: nieuwe pagina's schrijft nu de SEO-expert (Claude) met bronnen; de gratis AI maakte dubbele gidsen en feitelijke fouten",
       "hub": "/football-rules/",
       "maxPerDay": 3,
       "maxPublishedPerDay": 2
@@ -200,8 +201,23 @@
         }
       ]
     },
+    "expert": {
+      "enabled": true,
+      "dir": "seo/expert/",
+      "cooldownDays": 28,
+      "seeds": [
+        "asian cup 2027",
+        "january transfer window",
+        "champions league knockout",
+        "premier league",
+        "women's world cup 2027",
+        "carabao cup",
+        "fa cup",
+        "championship play offs"
+      ]
+    },
     "refresh": {
-      "perDay": 3,
+      "perDay": 0,
       "minQueryImpr": 5,
       "cooldownDays": 45,
       "evalDays": 28
