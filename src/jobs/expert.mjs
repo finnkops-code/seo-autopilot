@@ -7,6 +7,8 @@ import { suggestions } from '../lib/research.mjs';
 import { perPage, decliners, chances, verdict, daysSince } from '../lib/expert.mjs';
 
 const iso = d => new Date(d).toISOString().slice(0, 10), today = () => iso(Date.now()), plus = (d, n) => iso(new Date(d).getTime() + n * 864e5);
+// Autocomplete dwaalt af (schaken, leger, American football)
+const NOISE = /\b(college|nfl|nba|nhl|mlb|fantasy|portal|chess|army|navy|tiktok|snapchat|ebay|roblox|cricket|rugby|tennis|golf|baseball|basketball|hockey|physical|american football|high school|on tv (today|tonight))\b/i;
 const n0 = x => Math.round(x), pos = x => (x == null ? '–' : x.toFixed(1));
 
 export default async function expert({ site, state }) {
@@ -49,8 +51,9 @@ export default async function expert({ site, state }) {
   for (const [k, d] of Object.entries(seen)) if (daysSince(d) > 45) delete seen[k];
   const seeds = [...new Set([...(E.seeds || []), ...opp.slice(0, 6).map(o => o.queries[0].query), ...(site.research?.seeds || [])])];
   const shift = Math.floor(Date.now() / 864e5) % Math.max(1, seeds.length), pick = [...seeds.slice(shift), ...seeds.slice(0, shift)].slice(0, 8);
+  const about = new RegExp(E.topic || '.', 'i');
   let ideas = [];
-  try { ideas = (await suggestions(pick, { modifiers: ['', 'how', 'when', 'what is', 'who'], max: 36 })).filter(s => s.split(' ').length >= 3 && !seen[s] && !H.some(h => h.includes(` ${s} `))).slice(0, 25); } catch (e) { console.log('Autocomplete:', e.message); }
+  try { ideas = (await suggestions(pick, { modifiers: ['', 'how', 'when', 'what is', 'who'], max: 36 })).filter(s => s.split(' ').length >= 3 && about.test(s) && !NOISE.test(s) && !seen[s] && !H.some(h => h.includes(` ${s} `))).slice(0, 25); } catch (e) { console.log('Autocomplete:', e.message); }
   for (const s of ideas) seen[s] = today();
 
   // Belangrijke pagina's die Google nog niet heeft opgenomen (alleen soorten met eigen tekst)

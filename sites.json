@@ -205,6 +205,7 @@
       "enabled": true,
       "dir": "seo/expert/",
       "cooldownDays": 28,
+      "topic": "\\b(football|soccer|fifa|uefa|world cup|euros?|premier league|champions league|europa|la liga|bundesliga|serie a|ligue 1|eredivisie|championship|efl|fa cup|carabao|asian cup|afcon|copa|mls|nwsl|wsl|offside|penalt|goal|striker|transfer window|play.?offs?|clubs?|relegat)",
       "seeds": [
         "asian cup 2027",
         "january transfer window",
