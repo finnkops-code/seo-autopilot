@@ -57,7 +57,7 @@ export default async function expert({ site, state }) {
   for (const s of ideas) seen[s] = today();
 
   // Belangrijke pagina's die Google nog niet heeft opgenomen (alleen soorten met eigen tekst)
-  const important = p => /^\/(football-guides|football-rules)\/|^\/leagues\/[^/]+\/$|^\/[^/]+\/$/.test(p);
+  const important = p => /^\/football-guides\/|^\/leagues\/[^/]+\/$|^\/[^/]+\/$/.test(p);
   const inspected = Object.entries(state.index || {}).filter(([p]) => important(p)), out = inspected.filter(([p, x]) => !x.ok && !pages[p]).map(([p, x]) => `${p} (${x.coverage}, ${x.date})`);
   const mode = work.length ? 'herstel' : opp.some(o => o.gain >= 3) ? 'kansen' : 'opbouw';
   const alarms = [];

@@ -127,7 +127,6 @@
       "overrides": "src/data/seo/overrides.json",
       "links": "src/data/seo/links.json",
       "autoDir": "src/content/auto/",
-      "rulesDir": "src/content/rules/",
       "state": "seo/state.json",
       "report": "seo/REPORT.md",
       "extras": "src/data/seo/extras.json",
@@ -141,11 +140,10 @@
     },
     "brand": "World Football News",
     "language": "en",
-    "topic": "football (soccer) worldwide: news, live scores, league tables, fixtures, clubs, the Laws of the Game and how competitions work",
+    "topic": "football (soccer) worldwide: news, live scores, league tables, fixtures, clubs and how competitions work",
     "autoContent": {
       "enabled": false,
       "pausedReason": "29-12-2026: nieuwe pagina's schrijft nu de SEO-expert (Claude) met bronnen; de gratis AI maakte dubbele gidsen en feitelijke fouten",
-      "hub": "/football-rules/",
       "maxPerDay": 3,
       "maxPublishedPerDay": 2
     },
@@ -159,24 +157,18 @@
     },
     "research": {
       "seeds": [
-        "football rules",
-        "offside rule",
         "football positions",
         "football formations",
         "football tactics",
         "football terms",
         "champions league format",
-        "premier league rules",
         "how does promotion",
         "world cup qualification",
         "football transfer",
         "football for beginners",
         "football training",
-        "goalkeeper",
-        "penalty shootout",
         "football leagues",
-        "football stadiums",
-        "soccer rules"
+        "football stadiums"
       ],
       "competitors": [
         {

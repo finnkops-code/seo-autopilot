@@ -42,7 +42,7 @@ Rules:
 - Evergreen only: no news, no results, no transfers, no rumours, no dates that will expire, nothing about private people.
 - Equipment advice must be generic (how to choose, what matters); never name prices or claim specs of specific models.
 - Do NOT overlap with an existing page (check the list carefully, also near-duplicates) or with slugs already used: ${already.join(', ') || 'none'}.
-- type "rule" = about ${F.ruleAbout} (goes to ${ac.hub}); type "guide" = everything else (goes to ${F.guideHub}).
+${ac.hub ? `- type "rule" = about ${F.ruleAbout} (goes to ${ac.hub}); type "guide" = everything else (goes to ${F.guideHub}).` : `- Only type "guide" (goes to ${F.guideHub}). Never propose pages about ${F.ruleAbout}: the owner removed that section.`}
 - For guides choose a category from: ${CATS.join(', ')}.
 - factRisk: "low" if the facts are stable and well known, "medium" if some details vary, "high" if it depends on current or hard-to-verify facts. Never propose high.
 - linkFrom: 1 to 3 existing page paths from the list that are closely related and should link to the new page.
@@ -58,7 +58,7 @@ Return JSON: {"pages":[{"type":"rule|guide","category":"...","slug":"kebab-case"
   console.log(`Contentplan: ${plan ? (plan.pages || []).length : 'geen antwoord'} voorstellen${plan?.pages?.length ? ': ' + plan.pages.map(p => `${p.type}/${p.slug} (${p.factRisk})`).join(', ') : ''}`);
   for (const pg of (plan?.pages || [])) {
     if (made().length >= ac.maxPerDay) break;
-    if (!/^[a-z0-9-]{3,70}$/.test(pg.slug || '') || pg.factRisk === 'high' || !['rule', 'guide'].includes(pg.type)) continue;
+    if (!/^[a-z0-9-]{3,70}$/.test(pg.slug || '') || pg.factRisk === 'high' || !(ac.hub ? ['rule', 'guide'] : ['guide']).includes(pg.type)) continue;
     const path = pg.type === 'rule' ? `${ac.hub}${pg.slug}/` : `${F.guideHub}${pg.slug}/`;
     if (titles[path] || auto.includes(`${pg.slug}.json`) || state.autoPages[pg.slug]) continue;
     const page = await write(site, pg);

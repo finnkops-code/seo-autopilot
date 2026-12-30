@@ -40,7 +40,7 @@ const football = {
   ruleKicker: 'e.g. Law 12 or VAR protocol', rulePen: '', ruleRelated: 'e.g. offside, handball, penalty-kick',
   refreshSkip: [/^\/news\//, /^\/leagues\/[^/]+\/(table|fixtures|top-scorers|news)\//, /^\/teams\//, /^\/(football-news|live-scores|football-fixtures|football-tables|leagues|search|account)\/$/, /^\/$/],
   templates: [['home', /^\/$/], ['nieuws', /^\/news\/[^/]+\/[^/]+\/$/], ['competitie', /^\/leagues\/[^/]+\/$/], ['stand', /^\/leagues\/[^/]+\/table\/$/],
-    ['programma', /^\/leagues\/[^/]+\/fixtures\/$/], ['club', /^\/teams\/[^/]+\/$/], ['gids', /^\/football-guides\/[^/]+\/$/], ['regel', /^\/football-rules\/[^/]+\/$/]],
+    ['programma', /^\/leagues\/[^/]+\/fixtures\/$/], ['club', /^\/teams\/[^/]+\/$/], ['gids', /^\/football-guides\/[^/]+\/$/]],
   trend: /\b(football club|premier league|champions league|europa league|conference league|la ?liga|serie a|bundesliga|ligue 1|eredivisie|mls|fa cup|carabao cup|copa del rey|world cup|nations league|afcon|wsl|nwsl|soccer|transfer (news|window)|line[- ]?ups?)\b/i,
   geos: ['US', 'GB', 'IE', 'NG', 'ZA', 'IN', 'AU', 'CA'], entitiesFile: 'src/data/football-cache/*', entity: 'club', entities: 'Clubs',
   newsMaps: [
